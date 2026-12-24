@@ -1,8 +1,8 @@
 
 name: drovax_ai_studio
-description: DROVAX AI STUDIO Android app
+description: DROVAX AI STUDIO
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.0+2
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -11,6 +11,8 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
+  file_picker: ^13.6.3
+  just_audio: ^0.10.6
 
 dev_dependencies:
   flutter_test:
@@ -19,4 +21,3 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  
