@@ -1,10 +1,11 @@
+
 name: drovax_ai_studio
-description: DROVAX AI STUDIO - Creative Video and Music Editor
+description: DROVAX AI STUDIO - AI Music Video Generator
 publish_to: 'none'
 version: 1.0.0+3
 
 environment:
-  sdk: '>=3.3.0 <4.0.0'
+  sdk: '>=3.4.0 <4.0.0'
 
 dependencies:
   flutter:
@@ -15,11 +16,13 @@ dependencies:
   # Audio
   file_picker: ^13.6.3
   just_audio: ^0.10.6
+  audio_decoder: ^0.9.4
+  vibe_analysis: ^0.1.1
 
   # Video
   video_player: ^2.10.0
 
-  # Image and video processing
+  # Image processing
   image: ^4.5.4
 
   # Storage and permissions
