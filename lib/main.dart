@@ -1,9 +1,7 @@
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:video_player/video_player.dart';
 
 import 'beat_lyrics_engine.dart';
 
@@ -53,8 +51,8 @@ class _MainScreenState extends State<MainScreen> {
 
   final List<Widget> pages = const [
     HomePage(),
+    AiGeneratorPage(),
     MusicLab(),
-    EditorPage(),
     ProjectsPage(),
     SettingsPage(),
   ];
@@ -82,12 +80,12 @@ class _MainScreenState extends State<MainScreen> {
             label: 'Home',
           ),
           NavigationDestination(
-            icon: Icon(Icons.music_note),
-            label: 'Music',
+            icon: Icon(Icons.auto_awesome),
+            label: 'AI Create',
           ),
           NavigationDestination(
-            icon: Icon(Icons.movie_creation_outlined),
-            label: 'Editor',
+            icon: Icon(Icons.music_note),
+            label: 'Music',
           ),
           NavigationDestination(
             icon: Icon(Icons.folder_outlined),
@@ -117,17 +115,18 @@ class HomePage extends StatelessWidget {
         const Text(
           'DROVAX',
           style: TextStyle(
-            fontSize: 35,
+            fontSize: 36,
             fontWeight: FontWeight.w900,
             color: red,
             letterSpacing: 5,
           ),
         ),
         const Text(
-          'AI CREATIVE STUDIO',
+          'AI VIDEO GENERATION STUDIO',
           style: TextStyle(
             color: Colors.white54,
-            letterSpacing: 3,
+            letterSpacing: 2,
+            fontSize: 11,
           ),
         ),
         const SizedBox(height: 30),
@@ -145,18 +144,18 @@ class HomePage extends StatelessWidget {
           child: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.auto_awesome, color: red, size: 40),
+              Icon(Icons.auto_awesome, color: red, size: 42),
               SizedBox(height: 15),
               Text(
-                'Create Beyond Limits',
+                'Your Music. Your AI Video.',
                 style: TextStyle(
-                  fontSize: 24,
+                  fontSize: 23,
                   fontWeight: FontWeight.bold,
                 ),
               ),
               SizedBox(height: 8),
               Text(
-                'Transform your music into cinematic creations.',
+                'Turn songs into anime, cinematic and creative videos.',
                 style: TextStyle(color: Colors.white70),
               ),
             ],
@@ -164,24 +163,24 @@ class HomePage extends StatelessWidget {
         ),
         const SizedBox(height: 25),
         feature(
-          Icons.music_note,
-          'Music Lab',
-          'Upload and play your songs',
+          Icons.movie_creation,
+          'AI Video Generator',
+          'Create videos from music',
         ),
         feature(
           Icons.graphic_eq,
-          'Beat Engine',
-          'Analyze music rhythm',
+          'Beat Sync',
+          'Match transitions with music beats',
         ),
         feature(
           Icons.lyrics,
-          'Lyrics Studio',
-          'Synchronize your lyrics',
+          'Lyrics Animation',
+          'Add synchronized song lyrics',
         ),
         feature(
-          Icons.movie,
-          'Video Editor',
-          'Import and preview videos',
+          Icons.palette,
+          'Mood Detection',
+          'Sad, love, hype, chill and more',
         ),
       ],
     );
@@ -226,6 +225,563 @@ Widget feature(IconData icon, String title, String subtitle) {
   );
 }
 
+// AI VIDEO GENERATOR
+
+class AiGeneratorPage extends StatefulWidget {
+  const AiGeneratorPage({super.key});
+
+  @override
+  State<AiGeneratorPage> createState() => _AiGeneratorPageState();
+}
+
+class _AiGeneratorPageState extends State<AiGeneratorPage> {
+  final TextEditingController lyricsController =
+      TextEditingController();
+
+  String sourceName = 'No audio or video selected';
+  String sourcePath = '';
+  String sourceType = '';
+
+  String selectedMood = 'Auto Detect';
+  String selectedStyle = 'Anime';
+  String selectedRatio = '9:16';
+
+  bool beatSync = true;
+  bool animatedLyrics = true;
+  bool useWatermark = true;
+  bool loading = false;
+
+  final List<String> moods = [
+    'Auto Detect',
+    'Sad',
+    'Love',
+    'Heartbreak',
+    'Hype',
+    'Chill',
+    'Dreamy',
+    'Motivational',
+  ];
+
+  final List<String> styles = [
+    'Anime',
+    'Cinematic',
+    'Realistic',
+    'Fantasy',
+    'Auto Style',
+  ];
+
+  Future<void> pickMedia(bool isVideo) async {
+    try {
+      setState(() => loading = true);
+
+      final PlatformFile? file = await FilePicker.pickFile(
+        type: isVideo ? FileType.video : FileType.audio,
+      );
+
+      if (file == null) {
+        if (mounted) {
+          setState(() => loading = false);
+        }
+        return;
+      }
+
+      if (file.path == null) {
+        throw Exception('File path unavailable');
+      }
+
+      if (!isVideo) {
+        await sharedPlayer.stop();
+        await sharedPlayer.setFilePath(file.path!);
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        sourceName = file.name;
+        sourcePath = file.path!;
+        sourceType = isVideo ? 'Video' : 'Audio';
+        loading = false;
+      });
+
+      showMessage(
+        isVideo
+            ? 'Video selected. Audio extraction is a future integration.'
+            : 'Audio selected successfully.',
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => loading = false);
+      showMessage('Import error: $e');
+    }
+  }
+
+  void showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Widget sectionTitle(String number, String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 13),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: red.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              number,
+              style: const TextStyle(
+                color: red,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            title,
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 15,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget panelBox(Widget child) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(17),
+      margin: const EdgeInsets.only(bottom: 17),
+      decoration: BoxDecoration(
+        color: panel,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: child,
+    );
+  }
+
+  Widget choiceChips(
+    List<String> choices,
+    String selected,
+    ValueChanged<String> onSelected,
+  ) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 9,
+      children: choices.map((choice) {
+        final active = choice == selected;
+
+        return ChoiceChip(
+          label: Text(choice),
+          selected: active,
+          selectedColor: red.withValues(alpha: 0.25),
+          backgroundColor: Colors.black26,
+          side: BorderSide(
+            color: active ? red : Colors.white12,
+          ),
+          labelStyle: TextStyle(
+            color: active ? Colors.white : Colors.white70,
+            fontWeight:
+                active ? FontWeight.bold : FontWeight.normal,
+          ),
+          onSelected: (_) => onSelected(choice),
+        );
+      }).toList(),
+    );
+  }
+
+  void prepareGeneration() {
+    if (sourcePath.isEmpty) {
+      showMessage('Please upload an MP3 or video first.');
+      return;
+    }
+
+    showMessage(
+      'Your settings are ready. The AI generation service '
+      'and video rendering engine still need to be connected.',
+    );
+  }
+
+  @override
+  void dispose() {
+    lyricsController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        const Text(
+          'DROVAX AI',
+          style: TextStyle(
+            color: red,
+            fontSize: 30,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 3,
+          ),
+        ),
+        const Text(
+          'VIDEO GENERATOR',
+          style: TextStyle(
+            color: Colors.white54,
+            letterSpacing: 3,
+            fontSize: 12,
+          ),
+        ),
+        const SizedBox(height: 22),
+
+        // MEDIA SOURCE
+
+        panelBox(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              sectionTitle('01', 'CHOOSE YOUR MEDIA'),
+              const Text(
+                'Upload a song or a video whose sound you want to use.',
+                style: TextStyle(color: Colors.white54),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: loading
+                          ? null
+                          : () => pickMedia(false),
+                      icon: const Icon(Icons.music_note),
+                      label: const Text('UPLOAD MP3'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: red,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: loading
+                          ? null
+                          : () => pickMedia(true),
+                      icon: const Icon(Icons.video_library),
+                      label: const Text('UPLOAD VIDEO'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: Colors.black26,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      sourceType == 'Video'
+                          ? Icons.video_file
+                          : Icons.audio_file,
+                      color: red,
+                      size: 28,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment:
+                            CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            sourceName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            sourceType.isEmpty
+                                ? 'Waiting for media'
+                                : '$sourceType selected',
+                            style: const TextStyle(
+                              color: Colors.white54,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (sourcePath.isNotEmpty)
+                      const Icon(
+                        Icons.check_circle,
+                        color: Colors.green,
+                      ),
+                  ],
+                ),
+              ),
+              if (loading)
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: LinearProgressIndicator(
+                    color: red,
+                  ),
+                ),
+            ],
+          ),
+        ),
+
+        // LYRICS
+
+        panelBox(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              sectionTitle('02', 'SONG LYRICS'),
+              const Text(
+                'Paste your lyrics here. Automatic lyric detection '
+                'will be connected in a later upgrade.',
+                style: TextStyle(
+                  color: Colors.white54,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: lyricsController,
+                maxLines: 6,
+                decoration: InputDecoration(
+                  hintText:
+                      'Paste Nepali, English or Hindi lyrics...',
+                  filled: true,
+                  fillColor: Colors.black26,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: red),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Animated Lyrics'),
+                subtitle: const Text(
+                  'Plan word-by-word and line-by-line animation',
+                  style: TextStyle(fontSize: 11),
+                ),
+                value: animatedLyrics,
+                activeThumbColor: red,
+                onChanged: (value) {
+                  setState(() => animatedLyrics = value);
+                },
+              ),
+            ],
+          ),
+        ),
+
+        // MOOD
+
+        panelBox(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              sectionTitle('03', 'SONG MOOD'),
+              const Text(
+                'Choose a mood or let AI detect it automatically.',
+                style: TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+              const SizedBox(height: 15),
+              choiceChips(
+                moods,
+                selectedMood,
+                (value) => setState(() => selectedMood = value),
+              ),
+            ],
+          ),
+        ),
+
+        // VISUAL STYLE
+
+        panelBox(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              sectionTitle('04', 'VIDEO STYLE'),
+              choiceChips(
+                styles,
+                selectedStyle,
+                (value) => setState(() => selectedStyle = value),
+              ),
+            ],
+          ),
+        ),
+
+        // BEAT ENGINE
+
+        panelBox(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              sectionTitle('05', 'BEAT SYNC ENGINE'),
+              const Text(
+                'Plan scene cuts, transitions and effects around '
+                'the rhythm of the song.',
+                style: TextStyle(
+                  color: Colors.white54,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 10),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Beat-Synchronized Effects'),
+                subtitle: const Text(
+                  'Beat drops, bass pulses, zoom and flash effects',
+                  style: TextStyle(fontSize: 11),
+                ),
+                value: beatSync,
+                activeThumbColor: red,
+                onChanged: (value) {
+                  setState(() => beatSync = value);
+                },
+              ),
+              const Divider(color: Colors.white12),
+              const ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  Icons.bolt,
+                  color: red,
+                ),
+                title: Text('Beat Drop Transitions'),
+                subtitle: Text(
+                  'Plan quick cuts and visual changes on beat drops',
+                  style: TextStyle(fontSize: 11),
+                ),
+              ),
+              const ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  Icons.blur_on,
+                  color: red,
+                ),
+                title: Text('Mood-Based Effects'),
+                subtitle: Text(
+                  'Match effects to the selected song mood',
+                  style: TextStyle(fontSize: 11),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // VIDEO FORMAT
+
+        panelBox(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              sectionTitle('06', 'VIDEO FORMAT'),
+              choiceChips(
+                ['9:16', '16:9', '1:1'],
+                selectedRatio,
+                (value) => setState(() => selectedRatio = value),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                '9:16 for Reels and TikTok • 16:9 for YouTube',
+                style: TextStyle(
+                  color: Colors.white54,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // WATERMARK
+
+        panelBox(
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(
+              Icons.local_fire_department,
+              color: red,
+              size: 32,
+            ),
+            title: const Text('DROVAX Watermark'),
+            subtitle: const Text(
+              'Include DROVAX branding in the final video',
+              style: TextStyle(fontSize: 11),
+            ),
+            value: useWatermark,
+            activeThumbColor: red,
+            onChanged: (value) {
+              setState(() => useWatermark = value);
+            },
+          ),
+        ),
+
+        // GENERATE
+
+        SizedBox(
+          height: 58,
+          child: ElevatedButton.icon(
+            onPressed: loading ? null : prepareGeneration,
+            icon: const Icon(Icons.auto_awesome),
+            label: const Text(
+              'GENERATE AI VIDEO',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1,
+              ),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: red,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 18),
+        const Center(
+          child: Text(
+            'DROVAX AI STUDIO',
+            style: TextStyle(
+              color: Colors.white30,
+              letterSpacing: 3,
+              fontSize: 10,
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+}
+
 // MUSIC LAB
 
 class MusicLab extends StatefulWidget {
@@ -248,9 +804,7 @@ class _MusicLabState extends State<MusicLab> {
       );
 
       if (file == null) {
-        if (mounted) {
-          setState(() => loading = false);
-        }
+        if (mounted) setState(() => loading = false);
         return;
       }
 
@@ -332,8 +886,7 @@ class _MusicLabState extends State<MusicLab> {
               StreamBuilder<Duration?>(
                 stream: sharedPlayer.durationStream,
                 builder: (context, snapshot) {
-                  final duration =
-                      snapshot.data ?? Duration.zero;
+                  final duration = snapshot.data ?? Duration.zero;
 
                   return StreamBuilder<Duration>(
                     stream: sharedPlayer.positionStream,
@@ -358,17 +911,15 @@ class _MusicLabState extends State<MusicLab> {
                             max: maxValue,
                             value: currentValue,
                             activeColor: red,
-                            onChanged:
-                                duration == Duration.zero
-                                    ? null
-                                    : (value) {
-                                        sharedPlayer.seek(
-                                          Duration(
-                                            milliseconds:
-                                                value.round(),
-                                          ),
-                                        );
-                                      },
+                            onChanged: duration == Duration.zero
+                                ? null
+                                : (value) {
+                                    sharedPlayer.seek(
+                                      Duration(
+                                        milliseconds: value.round(),
+                                      ),
+                                    );
+                                  },
                           ),
                           Row(
                             mainAxisAlignment:
@@ -478,544 +1029,7 @@ class _MusicLabState extends State<MusicLab> {
   }
 }
 
-// PROFESSIONAL VIDEO EDITOR FOUNDATION
-
-class EditorPage extends StatefulWidget {
-  const EditorPage({super.key});
-
-  @override
-  State<EditorPage> createState() => _EditorPageState();
-}
-
-class _EditorPageState extends State<EditorPage> {
-  VideoPlayerController? controller;
-
-  String videoName = 'No video imported';
-
-  bool loading = false;
-  bool initialized = false;
-
-  double trimStart = 0;
-  double trimEnd = 0;
-
-  Duration get videoDuration =>
-      controller?.value.duration ?? Duration.zero;
-
-  Duration get videoPosition =>
-      controller?.value.position ?? Duration.zero;
-
-  double get durationSeconds =>
-      videoDuration.inMilliseconds / 1000;
-
-  @override
-  void dispose() {
-    controller?.removeListener(videoListener);
-    controller?.dispose();
-    super.dispose();
-  }
-
-  void videoListener() {
-    if (mounted) {
-      setState(() {});
-    }
-  }
-
-  Future<void> importVideo() async {
-    try {
-      setState(() => loading = true);
-
-      final PlatformFile? file = await FilePicker.pickFile(
-        type: FileType.video,
-      );
-
-      if (file == null) {
-        if (mounted) {
-          setState(() => loading = false);
-        }
-        return;
-      }
-
-      if (file.path == null) {
-        throw Exception('Video file path unavailable');
-      }
-
-      final newController =
-          VideoPlayerController.file(File(file.path!));
-
-      await newController.initialize();
-
-      if (!mounted) {
-        await newController.dispose();
-        return;
-      }
-
-      final oldController = controller;
-
-      oldController?.removeListener(videoListener);
-
-      setState(() {
-        controller = newController;
-        videoName = file.name;
-        initialized = true;
-        loading = false;
-
-        trimStart = 0;
-        trimEnd =
-            newController.value.duration.inMilliseconds / 1000;
-      });
-
-      newController.addListener(videoListener);
-
-      await oldController?.dispose();
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() => loading = false);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Video error: $e')),
-      );
-    }
-  }
-
-  Future<void> togglePlayback() async {
-    if (!initialized || controller == null) return;
-
-    final player = controller!;
-
-    if (player.value.isPlaying) {
-      await player.pause();
-    } else {
-      if (player.value.position.inMilliseconds >=
-          (trimEnd * 1000).round()) {
-        await player.seekTo(
-          Duration(milliseconds: (trimStart * 1000).round()),
-        );
-      }
-
-      await player.play();
-    }
-  }
-
-  Future<void> setTrimStart() async {
-    if (controller == null) return;
-
-    final current = videoPosition.inMilliseconds / 1000;
-
-    if (current >= trimEnd) {
-      showMessage('Start must be before the end point.');
-      return;
-    }
-
-    setState(() => trimStart = current);
-  }
-
-  Future<void> setTrimEnd() async {
-    if (controller == null) return;
-
-    final current = videoPosition.inMilliseconds / 1000;
-
-    if (current <= trimStart) {
-      showMessage('End must be after the start point.');
-      return;
-    }
-
-    setState(() => trimEnd = current);
-  }
-
-  Future<void> seekTo(double seconds) async {
-    await controller?.seekTo(
-      Duration(milliseconds: (seconds * 1000).round()),
-    );
-  }
-
-  void showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
-  }
-
-  String formatTime(Duration duration) {
-    final minutes =
-        duration.inMinutes.toString().padLeft(2, '0');
-
-    final seconds =
-        (duration.inSeconds % 60).toString().padLeft(2, '0');
-
-    return '$minutes:$seconds';
-  }
-
-  Widget editorPanel({
-    required String title,
-    required Widget child,
-  }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(17),
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: panel,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: Colors.white10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              color: red,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1,
-            ),
-          ),
-          const SizedBox(height: 15),
-          child,
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final player = controller;
-
-    return ListView(
-      padding: const EdgeInsets.all(18),
-      children: [
-        const Text(
-          'DROVAX EDITOR',
-          style: TextStyle(
-            color: red,
-            fontSize: 28,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 2,
-          ),
-        ),
-        const Text(
-          'Professional creative workspace',
-          style: TextStyle(color: Colors.white54),
-        ),
-        const SizedBox(height: 22),
-
-        // VIDEO PREVIEW
-
-        editorPanel(
-          title: '01. VIDEO PREVIEW',
-          child: Column(
-            children: [
-              AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.black,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: initialized && player != null
-                      ? VideoPlayer(player)
-                      : const Column(
-                          mainAxisAlignment:
-                              MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.movie_creation_outlined,
-                              size: 65,
-                              color: red,
-                            ),
-                            SizedBox(height: 10),
-                            Text(
-                              'IMPORT A VIDEO TO START',
-                              style: TextStyle(
-                                color: Colors.white54,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
-                        ),
-                ),
-              ),
-              const SizedBox(height: 15),
-              Text(
-                videoName,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  IconButton(
-                    onPressed: initialized
-                        ? () => seekTo(0)
-                        : null,
-                    icon: const Icon(Icons.replay),
-                  ),
-                  IconButton(
-                    iconSize: 55,
-                    color: red,
-                    onPressed:
-                        initialized ? togglePlayback : null,
-                    icon: Icon(
-                      player?.value.isPlaying == true
-                          ? Icons.pause_circle
-                          : Icons.play_circle,
-                    ),
-                  ),
-                ],
-              ),
-              if (initialized)
-                Text(
-                  '${formatTime(videoPosition)} / ${formatTime(videoDuration)}',
-                  style: const TextStyle(
-                    color: Colors.white54,
-                  ),
-                ),
-            ],
-          ),
-        ),
-
-        // IMPORT
-
-        editorPanel(
-          title: '02. MEDIA IMPORT',
-          child: SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: ElevatedButton.icon(
-              onPressed: loading ? null : importVideo,
-              icon: const Icon(Icons.video_library),
-              label: Text(
-                loading ? 'IMPORTING...' : 'IMPORT VIDEO',
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: red,
-                foregroundColor: Colors.white,
-              ),
-            ),
-          ),
-        ),
-
-        // TRIM CONTROLS
-
-        editorPanel(
-          title: '03. VIDEO TRIMMING',
-          child: initialized
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Select the section you want to keep.',
-                      style: TextStyle(color: Colors.white54),
-                    ),
-                    const SizedBox(height: 15),
-                    RangeSlider(
-                      values: RangeValues(trimStart, trimEnd),
-                      min: 0,
-                      max: durationSeconds > 0
-                          ? durationSeconds
-                          : 1,
-                      activeColor: red,
-                      inactiveColor: Colors.white24,
-                      onChanged: (values) {
-                        setState(() {
-                          trimStart = values.start;
-                          trimEnd = values.end;
-                        });
-                      },
-                    ),
-                    Row(
-                      mainAxisAlignment:
-                          MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'START ${trimStart.toStringAsFixed(1)}s',
-                          style: const TextStyle(
-                            color: red,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text(
-                          'END ${trimEnd.toStringAsFixed(1)}s',
-                          style: const TextStyle(
-                            color: red,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: setTrimStart,
-                            child: const Text('SET START HERE'),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: setTrimEnd,
-                            child: const Text('SET END HERE'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Selected duration: '
-                      '${(trimEnd - trimStart).toStringAsFixed(1)} seconds',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                      ),
-                    ),
-                  ],
-                )
-              : const Text(
-                  'Import a video to unlock trim controls.',
-                  style: TextStyle(color: Colors.white54),
-                ),
-        ),
-
-        // TIMELINE
-
-        editorPanel(
-          title: '04. TIMELINE WORKSPACE',
-          child: Column(
-            children: [
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(15),
-                decoration: BoxDecoration(
-                  color: Colors.black38,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  children: [
-                    const Icon(
-                      Icons.video_file,
-                      color: red,
-                      size: 30,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      initialized
-                          ? videoName
-                          : 'Video track empty',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: red.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Row(
-                children: [
-                  Icon(Icons.music_note, color: red),
-                  SizedBox(width: 10),
-                  Text('Audio track foundation'),
-                ],
-              ),
-              const SizedBox(height: 12),
-              const Row(
-                children: [
-                  Icon(Icons.text_fields, color: red),
-                  SizedBox(width: 10),
-                  Text('Text and lyrics track foundation'),
-                ],
-              ),
-            ],
-          ),
-        ),
-
-        // WATERMARK
-
-        editorPanel(
-          title: '05. DROVAX BRANDING',
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.black,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: red.withValues(alpha: 0.4)),
-            ),
-            child: const Column(
-              children: [
-                Icon(
-                  Icons.local_fire_department,
-                  color: red,
-                  size: 40,
-                ),
-                SizedBox(height: 8),
-                Text(
-                  'DROVAX',
-                  style: TextStyle(
-                    color: red,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 25,
-                    letterSpacing: 5,
-                  ),
-                ),
-                Text(
-                  'AI STUDIO',
-                  style: TextStyle(
-                    color: Colors.white54,
-                    letterSpacing: 3,
-                    fontSize: 10,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        // EXPORT PLACEHOLDER
-
-        SizedBox(
-          height: 55,
-          child: ElevatedButton.icon(
-            onPressed: () {
-              showMessage(
-                'Video export engine will be added in the next upgrade.',
-              );
-            },
-            icon: const Icon(Icons.movie_filter),
-            label: const Text('EXPORT VIDEO - COMING NEXT'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: red,
-              foregroundColor: Colors.white,
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 25),
-        const Center(
-          child: Text(
-            'POWERED BY DROVAX AI STUDIO',
-            style: TextStyle(
-              color: Colors.white30,
-              letterSpacing: 2,
-              fontSize: 10,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// PROJECTS PAGE
+// PROJECTS
 
 class ProjectsPage extends StatelessWidget {
   const ProjectsPage({super.key});
@@ -1024,13 +1038,13 @@ class ProjectsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return const SimplePage(
       title: 'MY PROJECTS',
-      subtitle: 'Your projects will appear here.',
+      subtitle: 'Your generated videos will appear here.',
       icon: Icons.folder,
     );
   }
 }
 
-// SETTINGS PAGE
+// SETTINGS
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
