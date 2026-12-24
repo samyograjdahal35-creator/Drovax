@@ -1,8 +1,7 @@
-
 name: drovax_ai_studio
-description: DROVAX AI STUDIO
+description: DROVAX AI STUDIO - Creative Video and Music Editor
 publish_to: 'none'
-version: 1.0.0+2
+version: 1.0.0+3
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -10,9 +9,25 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+
   cupertino_icons: ^1.0.8
+
+  # Audio
   file_picker: ^13.6.3
   just_audio: ^0.10.6
+
+  # Video
+  video_player: ^2.10.0
+
+  # Image and video processing
+  image: ^4.5.4
+
+  # Storage and permissions
+  path_provider: ^2.1.5
+  permission_handler: ^12.0.0
+
+  # File management
+  path: ^1.9.1
 
 dev_dependencies:
   flutter_test:
