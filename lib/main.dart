@@ -95,6 +95,8 @@ class _MainScreenState extends State<MainScreen> {
   }
 }
 
+// HOME PAGE
+
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
@@ -153,14 +155,26 @@ class HomePage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 25),
-        feature(Icons.music_note, 'Music Lab',
-            'Upload and play your songs'),
-        feature(Icons.graphic_eq, 'Beat Engine',
-            'Analyze music rhythm'),
-        feature(Icons.lyrics, 'Lyrics Studio',
-            'Synchronize your lyrics'),
-        feature(Icons.movie, 'Video Editor',
-            'Create cinematic videos'),
+        feature(
+          Icons.music_note,
+          'Music Lab',
+          'Upload and play your songs',
+        ),
+        feature(
+          Icons.graphic_eq,
+          'Beat Engine',
+          'Analyze music rhythm',
+        ),
+        feature(
+          Icons.lyrics,
+          'Lyrics Studio',
+          'Synchronize your lyrics',
+        ),
+        feature(
+          Icons.movie,
+          'Video Editor',
+          'Create cinematic videos',
+        ),
       ],
     );
   }
@@ -182,13 +196,20 @@ Widget feature(IconData icon, String title, String subtitle) {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold)),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               const SizedBox(height: 5),
-              Text(subtitle,
-                  style: const TextStyle(
-                      color: Colors.white54, fontSize: 12)),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  color: Colors.white54,
+                  fontSize: 12,
+                ),
+              ),
             ],
           ),
         ),
@@ -196,6 +217,8 @@ Widget feature(IconData icon, String title, String subtitle) {
     ),
   );
 }
+
+// MUSIC LAB
 
 class MusicLab extends StatefulWidget {
   const MusicLab({super.key});
@@ -212,17 +235,16 @@ class _MusicLabState extends State<MusicLab> {
     try {
       setState(() => loading = true);
 
-      final result = await FilePicker.platform.pickFiles(
+      final PlatformFile? file = await FilePicker.pickFile(
         type: FileType.audio,
-        allowMultiple: false,
       );
 
-      if (result == null || result.files.isEmpty) {
-        if (mounted) setState(() => loading = false);
+      if (file == null) {
+        if (mounted) {
+          setState(() => loading = false);
+        }
         return;
       }
-
-      final file = result.files.first;
 
       if (file.path == null) {
         throw Exception('Audio file path unavailable');
@@ -243,9 +265,20 @@ class _MusicLabState extends State<MusicLab> {
       setState(() => loading = false);
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Audio error: $e')),
+        SnackBar(
+          content: Text('Audio error: $e'),
+        ),
       );
     }
+  }
+
+  String formatTime(Duration duration) {
+    final minutes =
+        duration.inMinutes.toString().padLeft(2, '0');
+    final seconds =
+        (duration.inSeconds % 60).toString().padLeft(2, '0');
+
+    return '$minutes:$seconds';
   }
 
   @override
@@ -267,6 +300,7 @@ class _MusicLabState extends State<MusicLab> {
           style: TextStyle(color: Colors.white54),
         ),
         const SizedBox(height: 25),
+
         Container(
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
@@ -290,6 +324,7 @@ class _MusicLabState extends State<MusicLab> {
                 ),
               ),
               const SizedBox(height: 20),
+
               StreamBuilder<Duration?>(
                 stream: sharedPlayer.durationStream,
                 builder: (context, snapshot) {
@@ -302,37 +337,52 @@ class _MusicLabState extends State<MusicLab> {
                       final position =
                           positionSnapshot.data ?? Duration.zero;
 
+                      final maxValue =
+                          duration.inMilliseconds > 0
+                              ? duration.inMilliseconds.toDouble()
+                              : 1.0;
+
+                      final currentValue = position
+                          .inMilliseconds
+                          .toDouble()
+                          .clamp(0.0, maxValue);
+
                       return Column(
                         children: [
                           Slider(
                             min: 0,
-                            max: duration.inMilliseconds > 0
-                                ? duration.inMilliseconds.toDouble()
-                                : 1,
-                            value: position.inMilliseconds
-                                .toDouble()
-                                .clamp(
-                                  0,
-                                  duration.inMilliseconds > 0
-                                      ? duration.inMilliseconds.toDouble()
-                                      : 1,
-                                ),
+                            max: maxValue,
+                            value: currentValue,
                             activeColor: red,
-                            onChanged: duration == Duration.zero
-                                ? null
-                                : (value) {
-                                    sharedPlayer.seek(
-                                      Duration(
-                                        milliseconds: value.round(),
-                                      ),
-                                    );
-                                  },
+                            onChanged:
+                                duration == Duration.zero
+                                    ? null
+                                    : (value) {
+                                        sharedPlayer.seek(
+                                          Duration(
+                                            milliseconds:
+                                                value.round(),
+                                          ),
+                                        );
+                                      },
                           ),
-                          Text(
-                            '${position.inMinutes}:${(position.inSeconds % 60).toString().padLeft(2, '0')} / '
-                            '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}',
-                            style: const TextStyle(
-                                color: Colors.white54),
+                          Row(
+                            mainAxisAlignment:
+                                MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                formatTime(position),
+                                style: const TextStyle(
+                                  color: Colors.white54,
+                                ),
+                              ),
+                              Text(
+                                formatTime(duration),
+                                style: const TextStyle(
+                                  color: Colors.white54,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       );
@@ -340,20 +390,26 @@ class _MusicLabState extends State<MusicLab> {
                   );
                 },
               ),
+
               const SizedBox(height: 15),
+
               StreamBuilder<PlayerState>(
                 stream: sharedPlayer.playerStateStream,
                 builder: (context, snapshot) {
-                  final playing = snapshot.data?.playing ?? false;
-                  final completed = snapshot.data?.processingState ==
-                      ProcessingState.completed;
+                  final playing =
+                      snapshot.data?.playing ?? false;
+
+                  final completed =
+                      snapshot.data?.processingState ==
+                          ProcessingState.completed;
 
                   return Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       IconButton(
-                        onPressed: () =>
-                            sharedPlayer.seek(Duration.zero),
+                        onPressed: () {
+                          sharedPlayer.seek(Duration.zero);
+                        },
                         icon: const Icon(Icons.replay),
                       ),
                       IconButton(
@@ -382,7 +438,9 @@ class _MusicLabState extends State<MusicLab> {
             ],
           ),
         ),
+
         const SizedBox(height: 20),
+
         SizedBox(
           height: 55,
           child: ElevatedButton.icon(
@@ -397,7 +455,9 @@ class _MusicLabState extends State<MusicLab> {
             ),
           ),
         ),
+
         const SizedBox(height: 20),
+
         SizedBox(
           height: 55,
           child: OutlinedButton.icon(
@@ -412,13 +472,17 @@ class _MusicLabState extends State<MusicLab> {
               );
             },
             icon: const Icon(Icons.graphic_eq),
-            label: const Text('OPEN BEAT & LYRICS ENGINE'),
+            label: const Text(
+              'OPEN BEAT & LYRICS ENGINE',
+            ),
           ),
         ),
       ],
     );
   }
 }
+
+// EDITOR PAGE
 
 class EditorPage extends StatelessWidget {
   const EditorPage({super.key});
@@ -433,6 +497,8 @@ class EditorPage extends StatelessWidget {
   }
 }
 
+// PROJECTS PAGE
+
 class ProjectsPage extends StatelessWidget {
   const ProjectsPage({super.key});
 
@@ -446,6 +512,8 @@ class ProjectsPage extends StatelessWidget {
   }
 }
 
+// SETTINGS PAGE
+
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
@@ -458,6 +526,8 @@ class SettingsPage extends StatelessWidget {
     );
   }
 }
+
+// COMMON PAGE
 
 class SimplePage extends StatelessWidget {
   final String title;
@@ -477,7 +547,11 @@ class SimplePage extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: red, size: 65),
+          Icon(
+            icon,
+            color: red,
+            size: 65,
+          ),
           const SizedBox(height: 20),
           Text(
             title,
@@ -488,8 +562,12 @@ class SimplePage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          Text(subtitle,
-              style: const TextStyle(color: Colors.white54)),
+          Text(
+            subtitle,
+            style: const TextStyle(
+              color: Colors.white54,
+            ),
+          ),
         ],
       ),
     );
