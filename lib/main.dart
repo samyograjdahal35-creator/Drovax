@@ -1,5 +1,7 @@
 
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:just_audio/just_audio.dart';
 
 void main() {
   runApp(const DrovaxApp());
@@ -41,25 +43,23 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int selectedIndex = 0;
 
-  final List<Widget> pages = const [
-    HomePage(),
-    CreatePage(),
-    EditorPage(),
-    ProjectsPage(),
-    SettingsPage(),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final pages = [
+      HomePage(onNavigate: navigate),
+      const MusicLabPage(),
+      const EditorPage(),
+      const ProjectsPage(),
+      const SettingsPage(),
+    ];
+
     return Scaffold(
       body: SafeArea(child: pages[selectedIndex]),
       bottomNavigationBar: NavigationBar(
         backgroundColor: panel,
         indicatorColor: red.withOpacity(0.2),
         selectedIndex: selectedIndex,
-        onDestinationSelected: (index) {
-          setState(() => selectedIndex = index);
-        },
+        onDestinationSelected: navigate,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
@@ -67,9 +67,9 @@ class _MainScreenState extends State<MainScreen> {
             label: 'Home',
           ),
           NavigationDestination(
-            icon: Icon(Icons.auto_awesome_outlined),
-            selectedIcon: Icon(Icons.auto_awesome, color: red),
-            label: 'Create',
+            icon: Icon(Icons.graphic_eq),
+            selectedIcon: Icon(Icons.graphic_eq, color: red),
+            label: 'Music Lab',
           ),
           NavigationDestination(
             icon: Icon(Icons.movie_outlined),
@@ -90,10 +90,16 @@ class _MainScreenState extends State<MainScreen> {
       ),
     );
   }
+
+  void navigate(int index) {
+    setState(() => selectedIndex = index);
+  }
 }
 
 class HomePage extends StatelessWidget {
-  const HomePage({super.key});
+  final ValueChanged<int> onNavigate;
+
+  const HomePage({super.key, required this.onNavigate});
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +116,7 @@ class HomePage extends StatelessWidget {
           ),
         ),
         const Text(
-          'AI STUDIO  /  CREATE BEYOND LIMITS',
+          'AI STUDIO / CREATE BEYOND LIMITS',
           style: TextStyle(color: red, letterSpacing: 2, fontSize: 11),
         ),
         const SizedBox(height: 30),
@@ -128,7 +134,7 @@ class HomePage extends StatelessWidget {
                   style: TextStyle(color: Colors.white54, fontSize: 12)),
               SizedBox(height: 12),
               Text(
-                'Turn your ideas\\ninto something powerful.',
+                'Turn your ideas\ninto something powerful.',
                 style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
               ),
               SizedBox(height: 12),
@@ -144,30 +150,25 @@ class HomePage extends StatelessWidget {
             style: TextStyle(fontSize: 13, color: Colors.white54)),
         const SizedBox(height: 12),
         FeatureCard(
+          icon: Icons.graphic_eq,
+          title: 'MUSIC LAB',
+          subtitle: 'Upload and play your music',
+          onTap: () => onNavigate(1),
+        ),
+        FeatureCard(
           icon: Icons.auto_awesome,
           title: 'AI VIDEO CREATOR',
           subtitle: 'Create videos from your media',
-          onTap: () => openPage(context, 1),
-        ),
-        FeatureCard(
-          icon: Icons.graphic_eq,
-          title: 'MUSIC LAB',
-          subtitle: 'Explore your music projects',
-          onTap: () => openPage(context, 1),
+          onTap: () => onNavigate(1),
         ),
         FeatureCard(
           icon: Icons.movie_creation_outlined,
           title: 'VIDEO EDITOR',
           subtitle: 'Edit and arrange your clips',
-          onTap: () => openPage(context, 2),
+          onTap: () => onNavigate(2),
         ),
       ],
     );
-  }
-
-  void openPage(BuildContext context, int index) {
-    final state = context.findAncestorStateOfType<_MainScreenState>();
-    state?.setState(() => state.selectedIndex = index);
   }
 }
 
@@ -202,19 +203,275 @@ class FeatureCard extends StatelessWidget {
   }
 }
 
-class CreatePage extends StatelessWidget {
-  const CreatePage({super.key});
+class MusicLabPage extends StatefulWidget {
+  const MusicLabPage({super.key});
+
+  @override
+  State<MusicLabPage> createState() => _MusicLabPageState();
+}
+
+class _MusicLabPageState extends State<MusicLabPage> {
+  final AudioPlayer player = AudioPlayer();
+
+  String? songName;
+  String? errorMessage;
+  bool loading = false;
+
+  @override
+  void dispose() {
+    player.dispose();
+    super.dispose();
+  }
+
+  Future<void> pickSong() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.audio,
+        allowMultiple: false,
+      );
+
+      if (result == null || result.files.isEmpty) return;
+
+      final file = result.files.single;
+      final path = file.path;
+
+      if (path == null) {
+        setState(() {
+          errorMessage = 'Could not access this audio file.';
+        });
+        return;
+      }
+
+      setState(() {
+        loading = true;
+        errorMessage = null;
+      });
+
+      await player.setFilePath(path);
+
+      if (!mounted) return;
+
+      setState(() {
+        songName = file.name;
+        loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        loading = false;
+        errorMessage = 'Unable to load audio. Please try another file.';
+      });
+    }
+  }
+
+  String formatTime(Duration? duration) {
+    if (duration == null) return '00:00';
+
+    final minutes = duration.inMinutes;
+    final seconds = duration.inSeconds.remainder(60);
+
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  }
 
   @override
   Widget build(BuildContext context) {
-    return ToolPage(
-      title: 'AI CREATOR',
-      subtitle: 'Start a new creative project.',
-      items: const [
-        'Create video from photos',
-        'Create video from clips',
-        'Music and beat analysis',
-        'Lyrics and subtitles',
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const SizedBox(height: 15),
+        const Text(
+          'MUSIC LAB',
+          style: TextStyle(fontSize: 29, fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 7),
+        const Text(
+          'Your music starts here.',
+          style: TextStyle(color: Colors.white54),
+        ),
+        const SizedBox(height: 28),
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: panel,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: red.withOpacity(0.5)),
+          ),
+          child: Column(
+            children: [
+              const Icon(
+                Icons.graphic_eq,
+                color: red,
+                size: 65,
+              ),
+              const SizedBox(height: 15),
+              const Text(
+                'UPLOAD YOUR SONG',
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Choose an audio file from your phone.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white54),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: red,
+                    padding: const EdgeInsets.all(15),
+                  ),
+                  onPressed: loading ? null : pickSong,
+                  icon: const Icon(Icons.upload_file),
+                  label: const Text('SELECT MUSIC'),
+                ),
+              ),
+              if (loading) ...[
+                const SizedBox(height: 15),
+                const CircularProgressIndicator(color: red),
+              ],
+              if (errorMessage != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  errorMessage!,
+                  style: const TextStyle(color: Colors.redAccent),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 25),
+        const Text(
+          'NOW PLAYING',
+          style: TextStyle(color: Colors.white54, fontSize: 12),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: panel,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Column(
+            children: [
+              const Icon(Icons.album, color: red, size: 55),
+              const SizedBox(height: 12),
+              Text(
+                songName ?? 'No song selected',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+              const SizedBox(height: 15),
+              StreamBuilder<Duration>(
+                stream: player.positionStream,
+                builder: (context, snapshot) {
+                  final position = snapshot.data ?? Duration.zero;
+                  final duration = player.duration ?? Duration.zero;
+
+                  final maxValue = duration.inMilliseconds > 0
+                      ? duration.inMilliseconds.toDouble()
+                      : 1.0;
+
+                  final currentValue = position.inMilliseconds
+                      .toDouble()
+                      .clamp(0.0, maxValue);
+
+                  return Column(
+                    children: [
+                      Slider(
+                        activeColor: red,
+                        inactiveColor: Colors.white24,
+                        min: 0,
+                        max: maxValue,
+                        value: currentValue,
+                        onChanged: duration.inMilliseconds == 0
+                            ? null
+                            : (value) {
+                                player.seek(
+                                  Duration(milliseconds: value.toInt()),
+                                );
+                              },
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(formatTime(position)),
+                          Text(formatTime(duration)),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              StreamBuilder<PlayerState>(
+                stream: player.playerStateStream,
+                builder: (context, snapshot) {
+                  final state = snapshot.data;
+                  final playing = state?.playing ?? false;
+
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        iconSize: 35,
+                        onPressed: songName == null
+                            ? null
+                            : () => player.seek(Duration.zero),
+                        icon: const Icon(Icons.replay),
+                      ),
+                      const SizedBox(width: 15),
+                      IconButton.filled(
+                        style: IconButton.styleFrom(
+                          backgroundColor: red,
+                          fixedSize: const Size(65, 65),
+                        ),
+                        iconSize: 34,
+                        onPressed: songName == null
+                            ? null
+                            : () {
+                                if (playing) {
+                                  player.pause();
+                                } else {
+                                  player.play();
+                                }
+                              },
+                        icon: Icon(
+                          playing ? Icons.pause : Icons.play_arrow,
+                        ),
+                      ),
+                      const SizedBox(width: 15),
+                      IconButton(
+                        iconSize: 35,
+                        onPressed: songName == null
+                            ? null
+                            : () => player.seek(
+                                  player.position + const Duration(seconds: 10),
+                                ),
+                        icon: const Icon(Icons.forward_10),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        const Text(
+          'NEXT: BEAT ANALYSIS + LYRICS SYNC',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: red, fontSize: 12),
+        ),
       ],
     );
   }
@@ -225,10 +482,10 @@ class EditorPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ToolPage(
+    return const SimplePage(
       title: 'VIDEO EDITOR',
       subtitle: 'Your editing workspace.',
-      items: const [
+      items: [
         'Import video clips',
         'Arrange timeline',
         'Add transitions',
@@ -244,10 +501,10 @@ class ProjectsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ToolPage(
+    return const SimplePage(
       title: 'MY PROJECTS',
       subtitle: 'Your creative projects will appear here.',
-      items: const ['No projects yet. Start creating!'],
+      items: ['No projects yet. Start creating!'],
     );
   }
 }
@@ -257,10 +514,10 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ToolPage(
+    return const SimplePage(
       title: 'SETTINGS',
       subtitle: 'DROVAX AI STUDIO',
-      items: const [
+      items: [
         'App information',
         'Language: Nepali / English',
         'Theme: Dark',
@@ -270,12 +527,12 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-class ToolPage extends StatelessWidget {
+class SimplePage extends StatelessWidget {
   final String title;
   final String subtitle;
   final List<String> items;
 
-  const ToolPage({
+  const SimplePage({
     super.key,
     required this.title,
     required this.subtitle,
@@ -288,9 +545,13 @@ class ToolPage extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       children: [
         const SizedBox(height: 20),
-        Text(title,
-            style: const TextStyle(
-                fontSize: 27, fontWeight: FontWeight.w900)),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 27,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
         const SizedBox(height: 8),
         Text(subtitle, style: const TextStyle(color: Colors.white54)),
         const SizedBox(height: 25),
