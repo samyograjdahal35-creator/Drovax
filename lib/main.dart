@@ -43,6 +43,10 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int selectedIndex = 0;
 
+  void navigate(int index) {
+    setState(() => selectedIndex = index);
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
@@ -90,10 +94,6 @@ class _MainScreenState extends State<MainScreen> {
       ),
     );
   }
-
-  void navigate(int index) {
-    setState(() => selectedIndex = index);
-  }
 }
 
 class HomePage extends StatelessWidget {
@@ -130,8 +130,10 @@ class HomePage extends StatelessWidget {
           child: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('YOUR CREATIVE SPACE',
-                  style: TextStyle(color: Colors.white54, fontSize: 12)),
+              Text(
+                'YOUR CREATIVE SPACE',
+                style: TextStyle(color: Colors.white54, fontSize: 12),
+              ),
               SizedBox(height: 12),
               Text(
                 'Turn your ideas\ninto something powerful.',
@@ -146,8 +148,10 @@ class HomePage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 25),
-        const Text('WORKSPACE',
-            style: TextStyle(fontSize: 13, color: Colors.white54)),
+        const Text(
+          'WORKSPACE',
+          style: TextStyle(fontSize: 13, color: Colors.white54),
+        ),
         const SizedBox(height: 12),
         FeatureCard(
           icon: Icons.graphic_eq,
@@ -194,8 +198,10 @@ class FeatureCard extends StatelessWidget {
       child: ListTile(
         onTap: onTap,
         leading: Icon(icon, color: red, size: 30),
-        title: Text(title,
-            style: const TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
         subtitle: Text(subtitle),
         trailing: const Icon(Icons.arrow_forward_ios, size: 16),
       ),
@@ -225,17 +231,15 @@ class _MusicLabPageState extends State<MusicLabPage> {
 
   Future<void> pickSong() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final PlatformFile? file = await FilePicker.pickFile(
         type: FileType.audio,
-        allowMultiple: false,
       );
 
-      if (result == null || result.files.isEmpty) return;
+      if (file == null) return;
 
-      final file = result.files.single;
       final path = file.path;
 
-      if (path == null) {
+      if (path == null || path.isEmpty) {
         setState(() {
           errorMessage = 'Could not access this audio file.';
         });
@@ -257,6 +261,7 @@ class _MusicLabPageState extends State<MusicLabPage> {
       });
     } catch (e) {
       if (!mounted) return;
+
       setState(() {
         loading = false;
         errorMessage = 'Unable to load audio. Please try another file.';
@@ -298,11 +303,7 @@ class _MusicLabPageState extends State<MusicLabPage> {
           ),
           child: Column(
             children: [
-              const Icon(
-                Icons.graphic_eq,
-                color: red,
-                size: 65,
-              ),
+              const Icon(Icons.graphic_eq, color: red, size: 65),
               const SizedBox(height: 15),
               const Text(
                 'UPLOAD YOUR SONG',
@@ -416,8 +417,7 @@ class _MusicLabPageState extends State<MusicLabPage> {
               StreamBuilder<PlayerState>(
                 stream: player.playerStateStream,
                 builder: (context, snapshot) {
-                  final state = snapshot.data;
-                  final playing = state?.playing ?? false;
+                  final playing = snapshot.data?.playing ?? false;
 
                   return Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -455,7 +455,8 @@ class _MusicLabPageState extends State<MusicLabPage> {
                         onPressed: songName == null
                             ? null
                             : () => player.seek(
-                                  player.position + const Duration(seconds: 10),
+                                  player.position +
+                                      const Duration(seconds: 10),
                                 ),
                         icon: const Icon(Icons.forward_10),
                       ),
