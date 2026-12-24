@@ -1,0 +1,476 @@
+
+import 'dart:math';
+import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
+
+const Color engineRed = Color(0xFFE32636);
+const Color engineBg = Color(0xFF090909);
+const Color enginePanel = Color(0xFF191919);
+
+class BeatLyricsEngine extends StatefulWidget {
+  final AudioPlayer? player;
+
+  const BeatLyricsEngine({super.key, this.player});
+
+  @override
+  State<BeatLyricsEngine> createState() =>
+      _BeatLyricsEngineState();
+}
+
+class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
+  final TextEditingController lyricsController =
+      TextEditingController();
+
+  double bpm = 120;
+  int beatCount = 0;
+  int currentLine = 0;
+  bool analyzing = false;
+  bool manualMode = true;
+
+  List<String> lyrics = [];
+  List<double> timestamps = [];
+
+  Duration position = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+
+    widget.player?.positionStream.listen((value) {
+      if (!mounted) return;
+
+      setState(() {
+        position = value;
+        updateCurrentLine();
+      });
+    });
+  }
+
+  void updateCurrentLine() {
+    if (timestamps.isEmpty) return;
+
+    int index = 0;
+
+    for (int i = 0; i < timestamps.length; i++) {
+      if (position.inMilliseconds / 1000 >= timestamps[i]) {
+        index = i;
+      } else {
+        break;
+      }
+    }
+
+    currentLine = index;
+  }
+
+  void createLyrics() {
+    final lines = lyricsController.text
+        .split('\n')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+
+    setState(() {
+      lyrics = lines;
+      timestamps = List.generate(
+        lines.length,
+        (i) => i * 4.0,
+      );
+      currentLine = 0;
+    });
+  }
+
+  void adjustTimestamp(int index, double value) {
+    setState(() {
+      timestamps[index] =
+          max(0, timestamps[index] + value);
+    });
+  }
+
+  void setCurrentLineTime(int index) {
+    setState(() {
+      timestamps[index] =
+          position.inMilliseconds / 1000;
+    });
+  }
+
+  Future<void> analyzeAudio() async {
+    if (widget.player == null ||
+        widget.player!.duration == null) {
+      showMessage('पहिले Music Lab बाट गीत Load गर्नुहोस्।');
+      return;
+    }
+
+    setState(() => analyzing = true);
+
+    // Initial BPM estimate.
+    // Accurate beat detection requires audio signal analysis.
+    await Future.delayed(const Duration(milliseconds: 500));
+
+    if (!mounted) return;
+
+    setState(() {
+      bpm = 120;
+      beatCount = (widget.player!.duration!.inSeconds *
+              bpm /
+              60)
+          .round();
+      analyzing = false;
+    });
+
+    showMessage(
+      'Basic analysis complete. BPM is an initial estimate.',
+    );
+  }
+
+  void showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Widget sectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 15, top: 25),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 17,
+          fontWeight: FontWeight.bold,
+          color: engineRed,
+          letterSpacing: 1.2,
+        ),
+      ),
+    );
+  }
+
+  Widget panel({required Widget child}) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: enginePanel,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: child,
+    );
+  }
+
+  @override
+  void dispose() {
+    lyricsController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: engineBg,
+      appBar: AppBar(
+        backgroundColor: engineBg,
+        title: const Text(
+          'BEAT & LYRICS ENGINE',
+          style: TextStyle(
+            color: engineRed,
+            fontWeight: FontWeight.w900,
+            fontSize: 17,
+          ),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          panel(
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.graphic_eq,
+                  color: engineRed,
+                  size: 55,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'DROVAX AUDIO INTELLIGENCE',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                const Text(
+                  'Analyze music and synchronize lyrics.',
+                  style: TextStyle(color: Colors.white54),
+                ),
+              ],
+            ),
+          ),
+
+          sectionTitle('01. BEAT ANALYSIS'),
+
+          panel(
+            child: Column(
+              children: [
+                Text(
+                  '${bpm.toStringAsFixed(0)} BPM',
+                  style: const TextStyle(
+                    fontSize: 37,
+                    fontWeight: FontWeight.w900,
+                    color: engineRed,
+                  ),
+                ),
+                const Text(
+                  'Initial BPM estimate',
+                  style: TextStyle(color: Colors.white54),
+                ),
+                const SizedBox(height: 15),
+                Row(
+                  mainAxisAlignment:
+                      MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Estimated Beats'),
+                    Text('$beatCount'),
+                  ],
+                ),
+                const SizedBox(height: 15),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed:
+                        analyzing ? null : analyzeAudio,
+                    icon: const Icon(Icons.analytics),
+                    label: Text(
+                      analyzing
+                          ? 'ANALYZING...'
+                          : 'ANALYZE MUSIC',
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: engineRed,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          sectionTitle('02. LYRICS INPUT'),
+
+          panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Paste your song lyrics',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: lyricsController,
+                  maxLines: 7,
+                  decoration: InputDecoration(
+                    hintText:
+                        'Enter Nepali, Hindi or English lyrics...\nOne line per sentence.',
+                    filled: true,
+                    fillColor: Colors.black26,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 15),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: createLyrics,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: engineRed,
+                      foregroundColor: Colors.white,
+                    ),
+                    child: const Text('GENERATE LYRICS TIMELINE'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          sectionTitle('03. LYRICS SYNCHRONIZATION'),
+
+          panel(
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.music_note,
+                        color: engineRed),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Current: ${position.inSeconds}s',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                        ),
+                      ),
+                    ),
+                    Text('${lyrics.length} lines'),
+                  ],
+                ),
+                const SizedBox(height: 15),
+                if (lyrics.isEmpty)
+                  const Text(
+                    'Add lyrics above to start synchronization.',
+                    style: TextStyle(color: Colors.white54),
+                  ),
+                ...List.generate(lyrics.length, (index) {
+                  final active = index == currentLine;
+
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: active
+                          ? engineRed.withValues(alpha: 0.2)
+                          : Colors.black26,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: active
+                            ? engineRed
+                            : Colors.white10,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment:
+                          CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          lyrics[index],
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: active
+                                ? Colors.white
+                                : Colors.white70,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Text(
+                              '${timestamps[index].toStringAsFixed(1)}s',
+                              style: const TextStyle(
+                                color: engineRed,
+                              ),
+                            ),
+                            const Spacer(),
+                            IconButton(
+                              onPressed: () =>
+                                  adjustTimestamp(index, -0.5),
+                              icon: const Icon(
+                                  Icons.remove_circle_outline),
+                            ),
+                            IconButton(
+                              onPressed: () =>
+                                  setCurrentLineTime(index),
+                              icon: const Icon(Icons.sync,
+                                  color: engineRed),
+                              tooltip: 'Sync to current audio time',
+                            ),
+                            IconButton(
+                              onPressed: () =>
+                                  adjustTimestamp(index, 0.5),
+                              icon: const Icon(
+                                  Icons.add_circle_outline),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+
+          sectionTitle('04. ENGINE STATUS'),
+
+          panel(
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                StatusRow(
+                  title: 'Manual Lyrics Editor',
+                  active: true,
+                ),
+                StatusRow(
+                  title: 'Lyrics Timeline',
+                  active: true,
+                ),
+                StatusRow(
+                  title: 'Online AI Recognition',
+                  active: false,
+                ),
+                StatusRow(
+                  title: 'Offline Speech Recognition',
+                  active: false,
+                ),
+                StatusRow(
+                  title: 'Audio Signal Beat Detection',
+                  active: false,
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 35),
+          const Center(
+            child: Text(
+              'POWERED BY DROVAX AI STUDIO',
+              style: TextStyle(
+                color: Colors.white30,
+                letterSpacing: 2,
+                fontSize: 10,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class StatusRow extends StatelessWidget {
+  final String title;
+  final bool active;
+
+  const StatusRow({
+    super.key,
+    required this.title,
+    required this.active,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        children: [
+          Icon(
+            active ? Icons.check_circle : Icons.lock_outline,
+            color: active ? Colors.green : Colors.white38,
+            size: 18,
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Text(title)),
+          Text(
+            active ? 'READY' : 'NOT CONNECTED',
+            style: TextStyle(
+              fontSize: 10,
+              color: active ? Colors.green : Colors.white38,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
