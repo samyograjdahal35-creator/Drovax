@@ -82,9 +82,20 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
   }
 
   void adjustTimestamp(int index, double value) {
+    if (index < 0 || index >= timestamps.length) return;
+
     setState(() {
-      timestamps[index] =
-          max(0, timestamps[index] + value);
+      final previousTime =
+          index == 0 ? 0.0 : timestamps[index - 1];
+      final nextTime = index == timestamps.length - 1
+          ? double.infinity
+          : timestamps[index + 1];
+
+      final proposed = timestamps[index] + value;
+      timestamps[index] = proposed
+          .clamp(previousTime, nextTime)
+          .toDouble();
+      updateCurrentLine();
     });
   }
 
