@@ -67,7 +67,7 @@ class LocalAudioAnalysisService {
     final segmentFile = File(
       p.join(
         temporaryDirectory.path,
-        'drovax_analysis_\${DateTime.now().microsecondsSinceEpoch}.wav',
+        'drovax_analysis_${DateTime.now().microsecondsSinceEpoch}.wav',
       ),
     );
 
