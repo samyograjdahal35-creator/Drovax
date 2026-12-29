@@ -35,10 +35,8 @@ Uint8List makeMonoPcm16Wav({
   for (var i = 0; i < samples.length; i++) {
     data.setInt16(44 + i * 2, samples[i], Endian.little);
   }
-
   return bytes;
 }
-
 
 Uint8List addOddSizedJunkChunk(Uint8List wav) {
   final bytes = Uint8List(wav.length + 10);
@@ -52,7 +50,7 @@ Uint8List addOddSizedJunkChunk(Uint8List wav) {
   bytes[15] = 0x4B; // K
   data.setUint32(16, 1, Endian.little);
   bytes[20] = 0x7F;
-  bytes[21] = 0; // RIFF chunks with odd lengths are padded to even size.
+  bytes[21] = 0; // Odd RIFF chunks include one padding byte.
   data.setUint32(4, bytes.length - 8, Endian.little);
   return bytes;
 }
@@ -69,7 +67,16 @@ void main() {
       expect(decoded.samples[2], closeTo(-0.5, 0.0001));
     });
 
-    test('skips an odd-sized metadata chunk before the format chunk', () {\n      final wav = addOddSizedJunkChunk(makeMonoPcm16Wav());\n      final decoded = decodeMonoPcm16Wav(wav);\n\n      expect(decoded.sampleRate, 8000);\n      expect(decoded.samples.length, 3);\n      expect(decoded.samples[1], closeTo(0.5, 0.0001));\n    });\n\n    test('rejects stereo audio because analysis input must be mono', () {
+    test('skips an odd-sized metadata chunk before the format chunk', () {
+      final wav = addOddSizedJunkChunk(makeMonoPcm16Wav());
+      final decoded = decodeMonoPcm16Wav(wav);
+
+      expect(decoded.sampleRate, 8000);
+      expect(decoded.samples.length, 3);
+      expect(decoded.samples[1], closeTo(0.5, 0.0001));
+    });
+
+    test('rejects stereo audio because analysis input must be mono', () {
       expect(
         () => decodeMonoPcm16Wav(
           makeMonoPcm16Wav(channels: 2, samples: [0, 0]),
