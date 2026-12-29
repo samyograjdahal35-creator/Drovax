@@ -22,9 +22,7 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
   final TextEditingController lyricsController =
       TextEditingController();
 
-  double bpm = 120;
-  int beatCount = 0;
-  int currentLine = 0;
+  int currentLine = -1;
   bool analyzing = false;
   bool manualMode = true;
 
@@ -51,10 +49,15 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
   void updateCurrentLine() {
     if (timestamps.isEmpty) return;
 
-    int index = 0;
+    final currentSeconds = position.inMilliseconds / 1000;
+    if (currentSeconds < timestamps.first) {
+      currentLine = -1;
+      return;
+    }
 
+    int index = 0;
     for (int i = 0; i < timestamps.length; i++) {
-      if (position.inMilliseconds / 1000 >= timestamps[i]) {
+      if (currentSeconds >= timestamps[i]) {
         index = i;
       } else {
         break;
@@ -77,7 +80,8 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
         lines.length,
         (i) => i * 4.0,
       );
-      currentLine = 0;
+      currentLine = -1;
+      updateCurrentLine();
     });
   }
 
@@ -100,9 +104,20 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
   }
 
   void setCurrentLineTime(int index) {
+    if (index < 0 || index >= timestamps.length) return;
+
     setState(() {
-      timestamps[index] =
-          position.inMilliseconds / 1000;
+      final previousTime =
+          index == 0 ? 0.0 : timestamps[index - 1];
+      final nextTime = index == timestamps.length - 1
+          ? double.infinity
+          : timestamps[index + 1];
+      final currentSeconds = position.inMilliseconds / 1000;
+
+      timestamps[index] = currentSeconds
+          .clamp(previousTime, nextTime)
+          .toDouble();
+      updateCurrentLine();
     });
   }
 
@@ -113,25 +128,14 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
       return;
     }
 
-    setState(() => analyzing = true);
-
-    // Initial BPM estimate.
-    // Accurate beat detection requires audio signal analysis.
-    await Future.delayed(const Duration(milliseconds: 500));
-
-    if (!mounted) return;
-
-    setState(() {
-      bpm = 120;
-      beatCount = (widget.player!.duration!.inSeconds *
-              bpm /
-              60)
-          .round();
-      analyzing = false;
-    });
+    final duration = widget.player!.duration!;
+    final minutes = duration.inMinutes.toString().padLeft(2, '0');
+    final seconds =
+        (duration.inSeconds % 60).toString().padLeft(2, '0');
 
     showMessage(
-      'Basic analysis complete. BPM is an initial estimate.',
+      'Audio loaded: $minutes:$seconds. '
+      'Accurate BPM and beat detection are not connected yet.',
     );
   }
 
@@ -224,26 +228,21 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
           panel(
             child: Column(
               children: [
-                Text(
-                  '${bpm.toStringAsFixed(0)} BPM',
-                  style: const TextStyle(
-                    fontSize: 37,
+                const Text(
+                  'BEAT DETECTION NOT CONNECTED',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 18,
                     fontWeight: FontWeight.w900,
                     color: engineRed,
                   ),
                 ),
+                const SizedBox(height: 8),
                 const Text(
-                  'Initial BPM estimate',
+                  'The current version can read the loaded track duration. '
+                  'Real BPM and beat detection will be added in a later engine update.',
+                  textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.white54),
-                ),
-                const SizedBox(height: 15),
-                Row(
-                  mainAxisAlignment:
-                      MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Estimated Beats'),
-                    Text('$beatCount'),
-                  ],
                 ),
                 const SizedBox(height: 15),
                 SizedBox(
@@ -254,8 +253,8 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
                     icon: const Icon(Icons.analytics),
                     label: Text(
                       analyzing
-                          ? 'ANALYZING...'
-                          : 'ANALYZE MUSIC',
+                          ? 'CHECKING...'
+                          : 'CHECK LOADED AUDIO',
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: engineRed,
@@ -333,7 +332,7 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
                 const SizedBox(height: 15),
                 if (lyrics.isEmpty)
                   const Text(
-                    'Add lyrics above to start synchronization.',
+                    'Add lyrics above to start synchronization. The first line becomes active at its saved timestamp.',
                     style: TextStyle(color: Colors.white54),
                   ),
                 ...List.generate(lyrics.length, (index) {
