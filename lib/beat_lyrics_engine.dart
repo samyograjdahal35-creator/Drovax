@@ -1,8 +1,10 @@
 
 import 'dart:async';
 import 'dart:math';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
+import 'services/local_audio_analysis.dart';
 
 const Color engineRed = Color(0xFFE32636);
 const Color engineBg = Color(0xFF090909);
@@ -10,8 +12,9 @@ const Color enginePanel = Color(0xFF191919);
 
 class BeatLyricsEngine extends StatefulWidget {
   final AudioPlayer? player;
+  final File? audioFile;
 
-  const BeatLyricsEngine({super.key, this.player});
+  const BeatLyricsEngine({super.key, this.player, this.audioFile});
 
   @override
   State<BeatLyricsEngine> createState() =>
@@ -25,6 +28,8 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
   int currentLine = -1;
   bool analyzing = false;
   bool manualMode = true;
+  LocalAudioAnalysisResult? analysisResult;
+  String? analysisError;
 
   List<String> lyrics = [];
   List<double> timestamps = [];
@@ -122,21 +127,35 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
   }
 
   Future<void> analyzeAudio() async {
-    if (widget.player == null ||
-        widget.player!.duration == null) {
+    final audioFile = widget.audioFile;
+    if (audioFile == null || !await audioFile.exists()) {
       showMessage('पहिले Music Lab बाट गीत Load गर्नुहोस्।');
       return;
     }
 
-    final duration = widget.player!.duration!;
-    final minutes = duration.inMinutes.toString().padLeft(2, '0');
-    final seconds =
-        (duration.inSeconds % 60).toString().padLeft(2, '0');
+    setState(() {
+      analyzing = true;
+      analysisError = null;
+      analysisResult = null;
+    });
 
-    showMessage(
-      'Audio loaded: $minutes:$seconds. '
-      'Accurate BPM and beat detection are not connected yet.',
-    );
+    try {
+      final result = await LocalAudioAnalysisService().analyze(audioFile);
+      if (!mounted) return;
+      setState(() => analysisResult = result);
+
+      showMessage(
+        result.bpm == null
+            ? 'गीत पढियो, तर स्पष्ट BPM pulse भेटिएन।'
+            : 'Offline analysis complete: \${result.bpm!.toStringAsFixed(1)} BPM estimate.',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => analysisError = error.toString());
+      showMessage('Audio analysis failed: $error');
+    } finally {
+      if (mounted) setState(() => analyzing = false);
+    }
   }
 
   void showMessage(String message) {
@@ -157,6 +176,31 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
           letterSpacing: 1.2,
         ),
       ),
+    );
+  }
+
+  Widget _analysisMetric(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            color: Colors.white54,
+            fontSize: 10,
+            letterSpacing: 1,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 17,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
     );
   }
 
@@ -229,7 +273,7 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
             child: Column(
               children: [
                 const Text(
-                  'BEAT DETECTION NOT CONNECTED',
+                  'OFFLINE MUSIC ANALYSIS',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 18,
@@ -239,8 +283,7 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'The current version can read the loaded track duration. '
-                  'Real BPM and beat detection will be added in a later engine update.',
+                  'Analyze BPM, musical key, energy and an estimated mood locally on this phone. Exact beat timestamps are not included yet.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.white54),
                 ),
@@ -254,7 +297,7 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
                     label: Text(
                       analyzing
                           ? 'CHECKING...'
-                          : 'CHECK LOADED AUDIO',
+                          : 'ANALYZE SONG OFFLINE',
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: engineRed,
@@ -265,6 +308,74 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
               ],
             ),
           ),
+
+          if (analysisResult != null) ...[
+            sectionTitle('ANALYSIS RESULTS'),
+            panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _analysisMetric(
+                          'TEMPO ESTIMATE',
+                          analysisResult!.bpm == null
+                              ? 'No clear pulse'
+                              : '\${analysisResult!.bpm!.toStringAsFixed(1)} BPM',
+                        ),
+                      ),
+                      Expanded(
+                        child: _analysisMetric(
+                          'PULSE STRENGTH',
+                          '\${(analysisResult!.bpmStrength * 100).round()}%',
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(color: Colors.white12, height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _analysisMetric(
+                          'MUSICAL KEY',
+                          analysisResult!.keyLabel.isEmpty
+                              ? 'Unclear'
+                              : analysisResult!.keyLabel,
+                        ),
+                      ),
+                      Expanded(
+                        child: _analysisMetric(
+                          'ENERGY',
+                          '\${(analysisResult!.energy * 100).round()}%',
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(color: Colors.white12, height: 24),
+                  _analysisMetric('MOOD ESTIMATE', analysisResult!.mood),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Duration: \${analysisResult!.duration.inMinutes}:\${(analysisResult!.duration.inSeconds % 60).toString().padLeft(2, '0')}',
+                    style: const TextStyle(color: Colors.white60),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'This is an offline signal-based estimate, not AI understanding. Some songs may show half-time or double-time BPM. Exact beat timestamps are not generated yet.',
+                    style: TextStyle(color: Colors.white54, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (analysisError != null) ...[
+            panel(
+              child: Text(
+                analysisError!,
+                style: const TextStyle(color: Colors.redAccent),
+              ),
+            ),
+          ],
 
           sectionTitle('02. LYRICS INPUT'),
 
@@ -428,7 +539,11 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
                   active: false,
                 ),
                 StatusRow(
-                  title: 'Audio Signal Beat Detection',
+                  title: 'Offline BPM / Key / Energy Estimate',
+                  active: true,
+                ),
+                StatusRow(
+                  title: 'Exact Beat Timestamp Detection',
                   active: false,
                 ),
               ],
