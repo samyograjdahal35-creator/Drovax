@@ -4,6 +4,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:file_picker/file_picker.dart';
 
 import 'beat_lyrics_engine.dart';
+import 'project_store.dart';
 
 void main() {
   runApp(const DrovaxApp());
@@ -398,6 +399,40 @@ class _AiGeneratorPageState extends State<AiGeneratorPage> {
     );
   }
 
+  Future<void> saveCurrentProject() async {
+    if (sourcePath.isEmpty) {
+      showMessage('Upload an audio file or video before saving a project.');
+      return;
+    }
+
+    try {
+      final now = DateTime.now();
+      final project = <String, dynamic>{
+        'id': now.microsecondsSinceEpoch.toString(),
+        'name': sourceName,
+        'sourceName': sourceName,
+        'sourcePath': sourcePath,
+        'sourceType': sourceType,
+        'lyrics': lyricsController.text,
+        'mood': selectedMood,
+        'style': selectedStyle,
+        'ratio': selectedRatio,
+        'beatSync': beatSync,
+        'animatedLyrics': animatedLyrics,
+        'watermark': useWatermark,
+        'createdAt': now.toIso8601String(),
+        'status': 'Editing setup saved',
+      };
+
+      await DrovaxProjectStore.saveProject(project);
+      if (!mounted) return;
+      showMessage('Project settings saved on this device.');
+    } catch (e) {
+      if (!mounted) return;
+      showMessage('Could not save project: $e');
+    }
+  }
+
   void prepareGeneration() {
     if (sourcePath.isEmpty) {
       showMessage('Please upload an MP3 or video first.');
@@ -742,6 +777,22 @@ class _AiGeneratorPageState extends State<AiGeneratorPage> {
           ),
         ),
 
+        // SAVE PROJECT
+
+        SizedBox(
+          height: 52,
+          child: OutlinedButton.icon(
+            onPressed: loading ? null : saveCurrentProject,
+            icon: const Icon(Icons.save_outlined),
+            label: const Text('SAVE PROJECT SETTINGS'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              side: const BorderSide(color: red),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
         // GENERATE
 
         SizedBox(
@@ -1032,15 +1083,205 @@ class _MusicLabState extends State<MusicLab> {
 
 // PROJECTS
 
-class ProjectsPage extends StatelessWidget {
+class ProjectsPage extends StatefulWidget {
   const ProjectsPage({super.key});
 
   @override
+  State<ProjectsPage> createState() => _ProjectsPageState();
+}
+
+class _ProjectsPageState extends State<ProjectsPage> {
+  late Future<List<Map<String, dynamic>>> projectsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    projectsFuture = DrovaxProjectStore.getProjects();
+  }
+
+  void refreshProjects() {
+    setState(() {
+      projectsFuture = DrovaxProjectStore.getProjects();
+    });
+  }
+
+  Future<void> deleteProject(String id) async {
+    await DrovaxProjectStore.deleteProject(id);
+    if (!mounted) return;
+    refreshProjects();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Project removed from this device.')),
+    );
+  }
+
+  void showProjectDetails(Map<String, dynamic> project) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: panel,
+        title: Text(
+          project['name']?.toString() ?? 'Saved project',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _detail('Media', project['sourceType']),
+              _detail('Mood', project['mood']),
+              _detail('Style', project['style']),
+              _detail('Format', project['ratio']),
+              _detail('Beat sync', project['beatSync'] == true ? 'On' : 'Off'),
+              _detail('Animated lyrics', project['animatedLyrics'] == true ? 'On' : 'Off'),
+              _detail('Watermark preference', project['watermark'] == true ? 'On' : 'Off'),
+              const SizedBox(height: 10),
+              const Text(
+                'This saves project settings and file location only. '
+                'It does not create or export a video.',
+                style: TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('CLOSE'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _detail(String label, dynamic value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 112,
+            child: Text(label, style: const TextStyle(color: Colors.white54)),
+          ),
+          Expanded(child: Text(value?.toString() ?? 'Not set')),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return const SimplePage(
-      title: 'MY PROJECTS',
-      subtitle: 'Your generated videos will appear here.',
-      icon: Icons.folder,
+    return RefreshIndicator(
+      onRefresh: () async => refreshProjects(),
+      color: red,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Text(
+            'MY PROJECTS',
+            style: TextStyle(
+              color: red,
+              fontSize: 27,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 2,
+            ),
+          ),
+          const Text(
+            'Saved editing setups on this device',
+            style: TextStyle(color: Colors.white54),
+          ),
+          const SizedBox(height: 20),
+          FutureBuilder<List<Map<String, dynamic>>>(
+            future: projectsFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(35),
+                    child: CircularProgressIndicator(color: red),
+                  ),
+                );
+              }
+
+              if (snapshot.hasError) {
+                return const Text(
+                  'Could not load saved projects.',
+                  style: TextStyle(color: Colors.white54),
+                );
+              }
+
+              final projects = snapshot.data ?? [];
+              if (projects.isEmpty) {
+                return Container(
+                  padding: const EdgeInsets.all(25),
+                  decoration: BoxDecoration(
+                    color: panel,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Column(
+                    children: [
+                      Icon(Icons.folder_open, color: red, size: 52),
+                      SizedBox(height: 12),
+                      Text(
+                        'No saved projects yet',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      SizedBox(height: 6),
+                      Text(
+                        'Open AI Create, choose your media and tap SAVE PROJECT SETTINGS.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white54, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              return Column(
+                children: projects.map((project) {
+                  final id = project['id']?.toString() ?? '';
+                  final created = DateTime.tryParse(
+                    project['createdAt']?.toString() ?? '',
+                  );
+                  final dateText = created == null
+                      ? 'Saved project'
+                      : 'Saved \${created.toLocal().toString().substring(0, 16)}';
+
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: panel,
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(color: Colors.white10),
+                    ),
+                    child: ListTile(
+                      onTap: () => showProjectDetails(project),
+                      leading: const Icon(Icons.movie_creation_outlined, color: red, size: 30),
+                      title: Text(
+                        project['name']?.toString() ?? 'Untitled project',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '\$dateText\\n\${project['style'] ?? 'Style not set'} • \${project['ratio'] ?? 'Ratio not set'}',
+                        style: const TextStyle(color: Colors.white54, fontSize: 11),
+                      ),
+                      isThreeLine: true,
+                      trailing: IconButton(
+                        tooltip: 'Delete project',
+                        onPressed: id.isEmpty ? null : () => deleteProject(id),
+                        icon: const Icon(Icons.delete_outline, color: Colors.white54),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
