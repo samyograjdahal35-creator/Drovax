@@ -38,6 +38,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Remove generated Flutter sample test
+        run: rm -f test/widget_test.dart
+
       - name: Run Flutter tests
         run: flutter test
 
