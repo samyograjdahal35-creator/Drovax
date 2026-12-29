@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drovax_ai_studio/services/local_audio_analysis.dart';
@@ -56,6 +57,24 @@ Uint8List addOddSizedJunkChunk(Uint8List wav) {
 }
 
 void main() {
+  test('rejects unsupported audio extensions before decoding', () async {
+    final directory = await Directory.systemTemp.createTemp('drovax_audio_test_');
+    final file = File('${directory.path}/not_audio.txt');
+    try {
+      await file.writeAsString('test');
+      await expectLater(
+        LocalAudioAnalysisService().analyze(file),
+        throwsA(isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('Unsupported audio format'),
+        )),
+      );
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  });
+
   group('decodeMonoPcm16Wav', () {
     test('decodes little-endian mono PCM16 samples', () {
       final decoded = decodeMonoPcm16Wav(makeMonoPcm16Wav());
