@@ -1,5 +1,9 @@
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:file_picker/file_picker.dart';
 
@@ -49,14 +53,21 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int selectedIndex = 0;
+  final GlobalKey<_AiGeneratorPageState> aiGeneratorKey =
+      GlobalKey<_AiGeneratorPageState>();
 
-  final List<Widget> pages = const [
-    HomePage(),
-    AiGeneratorPage(),
-    MusicLab(),
-    ProjectsPage(),
-    SettingsPage(),
+  late final List<Widget> pages = [
+    const HomePage(),
+    AiGeneratorPage(key: aiGeneratorKey),
+    const MusicLab(),
+    ProjectsPage(onRestore: restoreProject),
+    const SettingsPage(),
   ];
+
+  void restoreProject(Map<String, dynamic> project) {
+    setState(() => selectedIndex = 1);
+    aiGeneratorKey.currentState?.restoreProject(project);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -399,6 +410,37 @@ class _AiGeneratorPageState extends State<AiGeneratorPage> {
     );
   }
 
+  Future<String> persistProjectMedia() async {
+    final sourceFile = File(sourcePath);
+    if (!await sourceFile.exists()) return sourcePath;
+
+    final appDirectory = await getApplicationDocumentsDirectory();
+    final projectDirectory = Directory(
+      p.join(appDirectory.path, 'drovax_projects'),
+    );
+    await projectDirectory.create(recursive: true);
+
+    final normalizedSource = p.normalize(sourceFile.path);
+    final normalizedProjectDirectory = p.normalize(projectDirectory.path);
+    if (normalizedSource.startsWith(
+      '$normalizedProjectDirectory${p.separator}',
+    )) {
+      return sourceFile.path;
+    }
+
+    final safeName = sourceName.replaceAll(
+      RegExp(r'[^A-Za-z0-9._-]'),
+      '_',
+    );
+    final destination = File(
+      p.join(
+        projectDirectory.path,
+        '${DateTime.now().microsecondsSinceEpoch}_$safeName',
+      ),
+    );
+    return (await sourceFile.copy(destination.path)).path;
+  }
+
   Future<void> saveCurrentProject() async {
     if (sourcePath.isEmpty) {
       showMessage('Upload an audio file or video before saving a project.');
@@ -406,12 +448,13 @@ class _AiGeneratorPageState extends State<AiGeneratorPage> {
     }
 
     try {
+      final persistentMediaPath = await persistProjectMedia();
       final now = DateTime.now();
       final project = <String, dynamic>{
         'id': now.microsecondsSinceEpoch.toString(),
         'name': sourceName,
         'sourceName': sourceName,
-        'sourcePath': sourcePath,
+        'sourcePath': persistentMediaPath,
         'sourceType': sourceType,
         'lyrics': lyricsController.text,
         'mood': selectedMood,
@@ -431,6 +474,52 @@ class _AiGeneratorPageState extends State<AiGeneratorPage> {
       if (!mounted) return;
       showMessage('Could not save project: $e');
     }
+  }
+
+  Future<void> restoreProject(Map<String, dynamic> project) async {
+    final savedPath = project['sourcePath']?.toString() ?? '';
+    final savedType = project['sourceType']?.toString() ?? '';
+    var mediaAvailable = false;
+
+    if (savedPath.isNotEmpty) {
+      try {
+        mediaAvailable = await File(savedPath).exists();
+        if (mediaAvailable && savedType == 'Audio') {
+          await sharedPlayer.stop();
+          await sharedPlayer.setFilePath(savedPath);
+        }
+      } catch (_) {
+        mediaAvailable = false;
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      sourceName = project['sourceName']?.toString() ??
+          project['name']?.toString() ?? 'Saved project';
+      sourcePath = mediaAvailable ? savedPath : '';
+      sourceType = mediaAvailable ? savedType : '';
+      lyricsController.text = project['lyrics']?.toString() ?? '';
+      selectedMood = moods.contains(project['mood'])
+          ? project['mood'].toString()
+          : 'Auto Detect';
+      selectedStyle = styles.contains(project['style'])
+          ? project['style'].toString()
+          : 'Anime';
+      const ratios = ['9:16', '16:9', '1:1'];
+      selectedRatio = ratios.contains(project['ratio'])
+          ? project['ratio'].toString()
+          : '9:16';
+      beatSync = project['beatSync'] == true;
+      animatedLyrics = project['animatedLyrics'] == true;
+      useWatermark = project['watermark'] == true;
+    });
+
+    showMessage(
+      mediaAvailable
+          ? 'Project restored. You can continue editing.'
+          : 'Project settings restored. Please select the original media again.',
+    );
   }
 
   void prepareGeneration() {
@@ -1084,7 +1173,9 @@ class _MusicLabState extends State<MusicLab> {
 // PROJECTS
 
 class ProjectsPage extends StatefulWidget {
-  const ProjectsPage({super.key});
+  final ValueChanged<Map<String, dynamic>> onRestore;
+
+  const ProjectsPage({super.key, required this.onRestore});
 
   @override
   State<ProjectsPage> createState() => _ProjectsPageState();
@@ -1269,10 +1360,20 @@ class _ProjectsPageState extends State<ProjectsPage> {
                         style: const TextStyle(color: Colors.white54, fontSize: 11),
                       ),
                       isThreeLine: true,
-                      trailing: IconButton(
-                        tooltip: 'Delete project',
-                        onPressed: id.isEmpty ? null : () => deleteProject(id),
-                        icon: const Icon(Icons.delete_outline, color: Colors.white54),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Restore project in AI Create',
+                            onPressed: () => widget.onRestore(project),
+                            icon: const Icon(Icons.edit_outlined, color: red),
+                          ),
+                          IconButton(
+                            tooltip: 'Delete project',
+                            onPressed: id.isEmpty ? null : () => deleteProject(id),
+                            icon: const Icon(Icons.delete_outline, color: Colors.white54),
+                          ),
+                        ],
                       ),
                     ),
                   );
