@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:audio_decoder/audio_decoder.dart' as media;
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:vibe_analysis/vibe_analysis.dart';
 
 /// Local-only music analysis. Source audio never leaves the device.
@@ -42,44 +44,76 @@ class LocalAudioAnalysisService {
       );
     }
 
-    final extension = audioFile.path.split('.').last.toLowerCase();
-    if (extension.isEmpty || extension == audioFile.path.toLowerCase()) {
+    final extension = p.extension(audioFile.path).replaceFirst('.', '').toLowerCase();
+    if (extension.isEmpty) {
       throw const FormatException('The audio file format could not be identified.');
     }
 
-    final sourceBytes = await audioFile.readAsBytes();
-    final wavBytes = await media.AudioDecoder.convertToWavBytes(
-      sourceBytes,
-      formatHint: extension,
-      sampleRate: analysisSampleRate,
-      channels: 1,
-      bitDepth: 16,
-    );
-
-    final decoded = decodeMonoPcm16Wav(wavBytes);
-    if (decoded.samples.isEmpty) {
-      throw const FormatException('No audio samples were decoded.');
+    final info = await media.AudioDecoder.getAudioInfo(audioFile.path);
+    if (info.duration <= Duration.zero) {
+      throw const FormatException('The selected audio has no readable duration.');
     }
 
-    final report = await analyzeTrackInIsolate(
-      decoded.samples,
-      sampleRate: decoded.sampleRate,
-    );
+    // Analyze only the center 75 seconds to keep decoding and memory use bounded.
+    const analysisWindow = Duration(seconds: 75);
+    final start = info.duration > analysisWindow
+        ? Duration(milliseconds: (info.duration - analysisWindow).inMilliseconds ~/ 2)
+        : Duration.zero;
+    final end = info.duration > analysisWindow
+        ? start + analysisWindow
+        : info.duration;
 
-    final rawBpm = report.analysis.bpm;
-    final bpm = rawBpm > 0 ? rawBpm : null;
-
-    return LocalAudioAnalysisResult(
-      duration: Duration(
-        milliseconds:
-            (decoded.samples.length * 1000 / decoded.sampleRate).round(),
+    final temporaryDirectory = await getTemporaryDirectory();
+    final segmentFile = File(
+      p.join(
+        temporaryDirectory.path,
+        'drovax_analysis_\${DateTime.now().microsecondsSinceEpoch}.wav',
       ),
-      bpm: bpm,
-      bpmStrength: report.analysis.bpmStrength,
-      keyLabel: report.analysis.keyLabel,
-      energy: report.analysis.energy,
-      mood: report.features.mood,
     );
+
+    try {
+      await media.AudioDecoder.trim(
+        audioFile.path,
+        segmentFile.path,
+        start: start,
+        end: end,
+      );
+
+      final segmentBytes = await segmentFile.readAsBytes();
+      final wavBytes = await media.AudioDecoder.convertToWavBytes(
+        segmentBytes,
+        formatHint: 'wav',
+        sampleRate: analysisSampleRate,
+        channels: 1,
+        bitDepth: 16,
+      );
+
+      final decoded = decodeMonoPcm16Wav(wavBytes);
+      if (decoded.samples.isEmpty) {
+        throw const FormatException('No audio samples were decoded.');
+      }
+
+      final report = await analyzeTrackInIsolate(
+        decoded.samples,
+        sampleRate: decoded.sampleRate,
+      );
+
+      final rawBpm = report.analysis.bpm;
+      final bpm = rawBpm > 0 ? rawBpm : null;
+
+      return LocalAudioAnalysisResult(
+        duration: info.duration,
+        bpm: bpm,
+        bpmStrength: report.analysis.bpmStrength,
+        keyLabel: report.analysis.keyLabel,
+        energy: report.analysis.energy,
+        mood: report.features.mood,
+      );
+    } finally {
+      if (await segmentFile.exists()) {
+        await segmentFile.delete();
+      }
+    }
   }
 }
 
