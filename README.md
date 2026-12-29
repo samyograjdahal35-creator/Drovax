@@ -8,6 +8,7 @@ DROVAX is a Flutter-based Android music-video creation app. The project is being
 - Local audio file selection and playback through Music Lab.
 - Manual lyrics entry and editable timestamp timeline.
 - Manual timestamp adjustment and sync-to-current-playback-position.
+- Save, view and delete local editing project settings on the device.
 - Android release APK build through GitHub Actions.
 
 ## In progress / not connected yet
@@ -21,7 +22,7 @@ These are planned capabilities, not completed features:
 - AI scene planning and image/video generation.
 - Video timeline assembly, transitions and final rendering/export.
 - Burning the DROVAX logo watermark into exported videos.
-- Saving and reopening generated projects.
+- Reopening a saved setup directly into the editor (the current Projects page can view saved details and delete entries; full restore is still pending).
 
 The current AI Create screen is a setup interface only. It does not generate a finished video yet. Mood/style/ratio/watermark choices are UI settings until the generation and rendering pipeline is implemented.
 
