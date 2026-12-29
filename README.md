@@ -28,6 +28,10 @@ DROVAX is a Flutter-based Android music-video creation app. The project is being
 
 The AI provider contract is only an integration boundary. It does not call an AI service or generate media yet. The default provider deliberately reports that the backend is not configured. Third-party API keys must be stored on a secure backend and must never be placed in the Android app.
 
+## Free API provider strategy
+
+See [docs/FREE_API_PROVIDER_PLAN.md](docs/FREE_API_PROVIDER_PLAN.md) for the researched zero-budget-first provider choices, free-tier limits, language coverage, security rules and integration order. No third-party API is connected yet and no API keys are stored in the repository. Hosted services must be added through a secure backend, with hard quota stops and no automatic paid fallback.
+
 ## Development principles
 
 - Preserve existing working Flutter features.
