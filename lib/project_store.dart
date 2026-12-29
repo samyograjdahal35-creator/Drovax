@@ -29,10 +29,12 @@ class DrovaxProjectStore {
       }
 
       projects.sort((a, b) {
-        final aDate = DateTime.tryParse(a['updatedAt']?.toString() ??
-            a['createdAt']?.toString() ?? '');
-        final bDate = DateTime.tryParse(b['updatedAt']?.toString() ??
-            b['createdAt']?.toString() ?? '');
+        final aDate = DateTime.tryParse(
+          a['updatedAt']?.toString() ?? a['createdAt']?.toString() ?? '',
+        );
+        final bDate = DateTime.tryParse(
+          b['updatedAt']?.toString() ?? b['createdAt']?.toString() ?? '',
+        );
         return (bDate ?? DateTime.fromMillisecondsSinceEpoch(0))
             .compareTo(aDate ?? DateTime.fromMillisecondsSinceEpoch(0));
       });
@@ -49,7 +51,10 @@ class DrovaxProjectStore {
     List<Map<String, dynamic>> projects,
   ) async {
     final preferences = await SharedPreferences.getInstance();
-    await preferences.setString(_storageKey, jsonEncode(projects));
+    final saved = await preferences.setString(_storageKey, jsonEncode(projects));
+    if (!saved) {
+      throw StateError('Could not save project data to local storage.');
+    }
   }
 
   static Future<void> saveProject(Map<String, dynamic> project) async {
@@ -59,8 +64,16 @@ class DrovaxProjectStore {
     }
 
     final projects = await getProjects();
+    final existingIndex = projects.indexWhere((item) => item['id'] == id);
+    final existing = existingIndex < 0 ? null : projects[existingIndex];
+    final now = DateTime.now().toIso8601String();
+    final updated = Map<String, dynamic>.from(project)..['id'] = id;
+
+    updated['createdAt'] ??= existing?['createdAt'] ?? now;
+    updated['updatedAt'] = now;
+
     projects.removeWhere((item) => item['id'] == id);
-    projects.insert(0, Map<String, dynamic>.from(project)..['id'] = id);
+    projects.insert(0, updated);
     await _writeProjects(projects);
   }
 
