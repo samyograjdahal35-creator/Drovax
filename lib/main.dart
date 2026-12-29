@@ -165,22 +165,22 @@ class HomePage extends StatelessWidget {
         feature(
           Icons.movie_creation,
           'AI Video Generator',
-          'Create videos from music',
+          'Generator setup is available; video engine is pending',
         ),
         feature(
           Icons.graphic_eq,
           'Beat Sync',
-          'Match transitions with music beats',
+          'Beat analysis engine is not connected yet',
         ),
         feature(
           Icons.lyrics,
           'Lyrics Animation',
-          'Add synchronized song lyrics',
+          'Manual lyric timeline is available; auto-sync is pending',
         ),
         feature(
           Icons.palette,
           'Mood Detection',
-          'Sad, love, hype, chill and more',
+          'Mood selection is available; auto-detection is pending',
         ),
       ],
     );
@@ -556,8 +556,9 @@ class _AiGeneratorPageState extends State<AiGeneratorPage> {
             children: [
               sectionTitle('02', 'SONG LYRICS'),
               const Text(
-                'Paste your lyrics here. Automatic lyric detection '
-                'will be connected in a later upgrade.',
+                'Manual lyrics input only. Automatic Nepali, Hindi and English '
+                'recognition is not connected yet, and these lyrics are not '
+                'sent to a video renderer in this version.',
                 style: TextStyle(
                   color: Colors.white54,
                   fontSize: 12,
@@ -607,7 +608,7 @@ class _AiGeneratorPageState extends State<AiGeneratorPage> {
             children: [
               sectionTitle('03', 'SONG MOOD'),
               const Text(
-                'Choose a mood or let AI detect it automatically.',
+                'Choose a mood manually. Automatic mood detection is not connected yet.',
                 style: TextStyle(color: Colors.white54, fontSize: 12),
               ),
               const SizedBox(height: 15),
@@ -644,8 +645,8 @@ class _AiGeneratorPageState extends State<AiGeneratorPage> {
             children: [
               sectionTitle('05', 'BEAT SYNC ENGINE'),
               const Text(
-                'Plan scene cuts, transitions and effects around '
-                'the rhythm of the song.',
+                'Beat-synced scene planning is a future feature. '
+                'The current version does not detect real music beats.',
                 style: TextStyle(
                   color: Colors.white54,
                   fontSize: 12,
@@ -730,7 +731,7 @@ class _AiGeneratorPageState extends State<AiGeneratorPage> {
             ),
             title: const Text('DROVAX Watermark'),
             subtitle: const Text(
-              'Include DROVAX branding in the final video',
+              'Preference saved on this screen; watermark rendering is not connected yet',
               style: TextStyle(fontSize: 11),
             ),
             value: useWatermark,
@@ -749,7 +750,7 @@ class _AiGeneratorPageState extends State<AiGeneratorPage> {
             onPressed: loading ? null : prepareGeneration,
             icon: const Icon(Icons.auto_awesome),
             label: const Text(
-              'GENERATE AI VIDEO',
+              'CHECK GENERATION SETUP',
               style: TextStyle(
                 fontWeight: FontWeight.w900,
                 letterSpacing: 1,
