@@ -1,4 +1,4 @@
-
+ 
 name: DROVAX Android APK Build
 
 # Keep only the newest APK build for each branch.
@@ -38,8 +38,8 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Run local audio decoder tests
-        run: flutter test test/local_audio_analysis_test.dart
+      - name: Run Flutter tests
+        run: flutter test
 
       - name: Build APK
         run: flutter build apk --release
