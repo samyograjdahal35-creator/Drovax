@@ -6,6 +6,7 @@ DROVAX is a Flutter-based Android music-video creation app. The project is being
 
 - Flutter Android app with Home, AI Create, Music Lab, Projects and Settings navigation.
 - Local audio file selection and playback through Music Lab.
+- Experimental offline BPM, musical-key, energy and heuristic mood estimates from Music Lab; source audio stays on-device.
 - Manual lyrics entry and editable timestamp timeline.
 - Manual timestamp adjustment and sync-to-current-playback-position.
 - Save, view, restore, rename, duplicate and delete local project settings.
@@ -15,9 +16,9 @@ DROVAX is a Flutter-based Android music-video creation app. The project is being
 
 ## Not connected / still required before API-only handoff
 
-- Real local audio decoding and BPM/beat detection.
+- Exact beat timestamp/onset detection and validation against a labelled music benchmark.
 - Automatic Nepali, Hindi and English speech-to-text with word/line timestamps.
-- Automatic audio mood and energy analysis.
+- Better-calibrated mood and energy analysis; the current local estimates are heuristic.
 - Extracting audio from uploaded videos.
 - Scene-planning implementation that turns analysis and lyrics into timed visual prompts.
 - Actual video timeline assembly, transitions, overlays and rendering/export.
@@ -25,6 +26,8 @@ DROVAX is a Flutter-based Android music-video creation app. The project is being
 - Video preview, export queue, cancellation, retry and storage management.
 - Secure backend deployment, authentication, upload limits, job status, rate limits and provider API adapters.
 - Device-level tests on supported Android phones, including large media and low-memory handling.
+
+The local audio analyzer currently supports source files up to 50 MB and reports estimates only; tempo may be half/double-time and exact beat timestamps are not generated. Its analysis package has not been benchmarked against a labelled music dataset.
 
 The AI provider contract is only an integration boundary. It does not call an AI service or generate media yet. The default provider deliberately reports that the backend is not configured. Third-party API keys must be stored on a secure backend and must never be placed in the Android app.
 
