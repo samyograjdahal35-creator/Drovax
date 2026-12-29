@@ -147,7 +147,7 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
       showMessage(
         result.bpm == null
             ? 'गीत पढियो, तर स्पष्ट BPM pulse भेटिएन।'
-            : 'Offline analysis complete: \${result.bpm!.toStringAsFixed(1)} BPM estimate.',
+            : 'Offline analysis complete: ${result.bpm!.toStringAsFixed(1)} BPM estimate.',
       );
     } catch (error) {
       if (!mounted) return;
@@ -322,13 +322,13 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
                           'TEMPO ESTIMATE',
                           analysisResult!.bpm == null
                               ? 'No clear pulse'
-                              : '\${analysisResult!.bpm!.toStringAsFixed(1)} BPM',
+                              : '${analysisResult!.bpm!.toStringAsFixed(1)} BPM',
                         ),
                       ),
                       Expanded(
                         child: _analysisMetric(
                           'PULSE STRENGTH',
-                          '\${(analysisResult!.bpmStrength * 100).round()}%',
+                          '${(analysisResult!.bpmStrength * 100).round()}%',
                         ),
                       ),
                     ],
@@ -347,7 +347,7 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
                       Expanded(
                         child: _analysisMetric(
                           'ENERGY',
-                          '\${(analysisResult!.energy * 100).round()}%',
+                          '${(analysisResult!.energy * 100).round()}%',
                         ),
                       ),
                     ],
@@ -356,7 +356,7 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
                   _analysisMetric('MOOD ESTIMATE', analysisResult!.mood),
                   const SizedBox(height: 8),
                   Text(
-                    'Duration: \${analysisResult!.duration.inMinutes}:\${(analysisResult!.duration.inSeconds % 60).toString().padLeft(2, '0')}',
+                    'Duration: ${analysisResult!.duration.inMinutes}:${(analysisResult!.duration.inSeconds % 60).toString().padLeft(2, "0")}',
                     style: const TextStyle(color: Colors.white60),
                   ),
                   const SizedBox(height: 10),
