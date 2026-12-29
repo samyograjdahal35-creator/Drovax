@@ -1,3 +1,4 @@
+// Deterministic synthetic fixtures for BPM regression coverage.
 import 'dart:math' as math;
 import 'dart:typed_data';
 
