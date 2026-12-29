@@ -60,6 +60,46 @@ void main() {
       );
     });
 
+    test('rejects a WAV container with an invalid declared size', () {
+      final bytes = makeMonoPcm16Wav();
+      ByteData.sublistView(bytes).setUint32(
+        4,
+        bytes.length + 20,
+        Endian.little,
+      );
+      expect(() => decodeMonoPcm16Wav(bytes), throwsFormatException);
+    });
+
+    test('rejects non-PCM encoding', () {
+      final bytes = makeMonoPcm16Wav();
+      ByteData.sublistView(bytes).setUint16(20, 3, Endian.little);
+      expect(() => decodeMonoPcm16Wav(bytes), throwsFormatException);
+    });
+
+    test('rejects a zero sample rate', () {
+      final bytes = makeMonoPcm16Wav();
+      ByteData.sublistView(bytes).setUint32(24, 0, Endian.little);
+      expect(() => decodeMonoPcm16Wav(bytes), throwsFormatException);
+    });
+
+    test('rejects an inconsistent PCM block alignment', () {
+      final bytes = makeMonoPcm16Wav();
+      ByteData.sublistView(bytes).setUint16(32, 1, Endian.little);
+      expect(() => decodeMonoPcm16Wav(bytes), throwsFormatException);
+    });
+
+    test('rejects odd-length PCM sample data', () {
+      final bytes = makeMonoPcm16Wav();
+      ByteData.sublistView(bytes).setUint32(40, 5, Endian.little);
+      expect(() => decodeMonoPcm16Wav(bytes), throwsFormatException);
+    });
+
+    test('rejects a truncated data chunk', () {
+      final bytes = makeMonoPcm16Wav();
+      ByteData.sublistView(bytes).setUint32(40, 100, Endian.little);
+      expect(() => decodeMonoPcm16Wav(bytes), throwsFormatException);
+    });
+
     test('rejects truncated WAV data', () {
       expect(
         () => decodeMonoPcm16Wav(Uint8List(20)),
