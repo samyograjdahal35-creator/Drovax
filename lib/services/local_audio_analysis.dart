@@ -138,21 +138,32 @@ MonoPcmAudio decodeMonoPcm16Wav(Uint8List bytes) {
     throw const FormatException('The decoder did not return a valid WAV file.');
   }
 
+  final riffEnd = data.getUint32(4, Endian.little) + 8;
+  if (riffEnd < 12 || riffEnd > bytes.length) {
+    throw const FormatException('The WAV container size is invalid or truncated.');
+  }
+
   int? formatCode;
   int? channels;
   int? sampleRate;
   int? bitsPerSample;
+  int? blockAlign;
   int? sampleDataOffset;
   int? sampleDataLength;
 
   var offset = 12;
-  while (offset + 8 <= bytes.length) {
+  while (offset < riffEnd) {
+    if (offset + 8 > riffEnd) {
+      throw const FormatException('The WAV file contains an incomplete chunk header.');
+    }
+
     final chunkId = fourCc(offset);
     final chunkLength = data.getUint32(offset + 4, Endian.little);
     final chunkStart = offset + 8;
     final chunkEnd = chunkStart + chunkLength;
+    final paddedEnd = chunkEnd + (chunkLength.isOdd ? 1 : 0);
 
-    if (chunkEnd > bytes.length) {
+    if (chunkEnd > riffEnd || paddedEnd > riffEnd) {
       throw const FormatException('The WAV file contains a truncated chunk.');
     }
 
@@ -163,25 +174,27 @@ MonoPcmAudio decodeMonoPcm16Wav(Uint8List bytes) {
       formatCode = data.getUint16(chunkStart, Endian.little);
       channels = data.getUint16(chunkStart + 2, Endian.little);
       sampleRate = data.getUint32(chunkStart + 4, Endian.little);
+      blockAlign = data.getUint16(chunkStart + 12, Endian.little);
       bitsPerSample = data.getUint16(chunkStart + 14, Endian.little);
     } else if (chunkId == 'data') {
       sampleDataOffset = chunkStart;
       sampleDataLength = chunkLength;
     }
 
-    offset = chunkEnd + (chunkLength.isOdd ? 1 : 0);
+    offset = paddedEnd;
   }
 
   if (formatCode != 1 ||
       channels != 1 ||
       bitsPerSample != 16 ||
+      blockAlign != 2 ||
       sampleRate == null ||
       sampleRate <= 0 ||
       sampleDataOffset == null ||
       sampleDataLength == null ||
       sampleDataLength % 2 != 0) {
     throw const FormatException(
-      'Only mono 16-bit PCM WAV data is supported by the analysis stage.',
+      'Only valid mono 16-bit PCM WAV data is supported by the analysis stage.',
     );
   }
 
