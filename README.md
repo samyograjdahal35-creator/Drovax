@@ -1,24 +1,38 @@
-
 # DROVAX AI STUDIO
 
-### Create Beyond Limits
+DROVAX is a Flutter-based Android music-video creation app. The project is being built incrementally with a free-first approach.
 
-DROVAX AI STUDIO is a creative workspace for video editing, music projects and AI-assisted content creation.
+## Current working foundation
 
-## Features
-- Dark premium interface
-- Video Creator workspace
-- Music Lab workspace
-- Video Editor workspace
-- Project management
-- Nepali and English support planned
+- Flutter Android app with Home, AI Create, Music Lab, Projects and Settings navigation.
+- Local audio file selection and playback through Music Lab.
+- Manual lyrics entry and editable timestamp timeline.
+- Manual timestamp adjustment and sync-to-current-playback-position.
+- Android release APK build through GitHub Actions.
 
-## Technology
-- Flutter
-- Dart
-- Android
+## In progress / not connected yet
 
-## Project Status
-Initial development version.
+These are planned capabilities, not completed features:
 
-More features will be added in future updates.
+- Automatic Nepali, Hindi and English speech-to-text lyrics.
+- Real audio-signal BPM and beat detection.
+- Automatic song mood detection.
+- Extracting audio from uploaded videos.
+- AI scene planning and image/video generation.
+- Video timeline assembly, transitions and final rendering/export.
+- Burning the DROVAX logo watermark into exported videos.
+- Saving and reopening generated projects.
+
+The current AI Create screen is a setup interface only. It does not generate a finished video yet. Mood/style/ratio/watermark choices are UI settings until the generation and rendering pipeline is implemented.
+
+## Development principles
+
+- Preserve existing working Flutter features.
+- Build and verify one stage at a time.
+- Keep API integrations until the app foundation is ready.
+- Prefer free/open-source local processing where practical.
+- Never label placeholder behavior as completed AI functionality.
+
+## Build
+
+The Android APK is built by the **DROVAX Android APK Build** workflow in GitHub Actions. Download the APK only from a successful run's artifact.
