@@ -934,6 +934,7 @@ class MusicLab extends StatefulWidget {
 
 class _MusicLabState extends State<MusicLab> {
   String songName = 'No Song Selected';
+  String? songPath;
   bool loading = false;
 
   Future<void> pickSong() async {
@@ -960,6 +961,7 @@ class _MusicLabState extends State<MusicLab> {
 
       setState(() {
         songName = file.name;
+        songPath = file.path!;
         loading = false;
       });
     } catch (e) {
@@ -1157,6 +1159,7 @@ class _MusicLabState extends State<MusicLab> {
                 MaterialPageRoute(
                   builder: (_) => BeatLyricsEngine(
                     player: sharedPlayer,
+                    audioFile: songPath == null ? null : File(songPath!),
                   ),
                 ),
               );
