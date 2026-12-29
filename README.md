@@ -48,3 +48,14 @@ See [docs/FREE_API_PROVIDER_PLAN.md](docs/FREE_API_PROVIDER_PLAN.md) for the res
 ## Build
 
 The Android APK is built by the **DROVAX Android APK Build** workflow in GitHub Actions. Download the APK only from a successful run's artifact.
+
+## Current development priority (2026-12-29)
+
+The next implementation sprint prioritizes these three product capabilities ahead of lower-priority polish:
+
+1. **AI video generation** — first, establish a real provider/backend path and a truthful job lifecycle. No sustainable free production video-generation API has been verified; do not ship a fake generator or embed provider keys in the APK. Keep provider selection quota-aware and require explicit user consent before uploading media.
+2. **Automatic lyrics** — second, implement a secure transcription adapter for Nepali, Hindi and English, with word/line timestamps, editable corrections, and hard quota stops. Singing/rap quality must be evaluated on representative samples before claiming reliable recognition.
+3. **Editing and transitions** — third, implement a local FFmpeg-based timeline/render pipeline with trim, transitions, lyric overlays and DROVAX watermark, then test device memory, storage and export reliability.
+
+These are priority order, not completion claims. Existing UI controls and provider contracts are not equivalent to working generation, transcription or rendering. Each capability must pass automated tests and a real end-to-end Android test before being marked complete.
+
