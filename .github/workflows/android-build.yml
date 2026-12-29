@@ -1,6 +1,11 @@
 
 name: DROVAX Android APK Build
 
+# Keep only the newest APK build for each branch.
+concurrency:
+  group: drovax-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
