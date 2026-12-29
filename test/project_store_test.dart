@@ -11,7 +11,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('saves and reads a project', () async {
+  test('saves and reads a project with lifecycle timestamps', () async {
     await DrovaxProjectStore.saveProject({
       'id': 'one',
       'name': 'First project',
@@ -21,15 +21,23 @@ void main() {
     final projects = await DrovaxProjectStore.getProjects();
     expect(projects, hasLength(1));
     expect(projects.single['name'], 'First project');
+    expect(projects.single['createdAt'], '2026-12-29T10:00:00.000');
+    expect(DateTime.tryParse(projects.single['updatedAt']), isNotNull);
   });
 
-  test('saving the same ID updates instead of creating a duplicate', () async {
-    await DrovaxProjectStore.saveProject({'id': 'one', 'name': 'Old'});
+  test('saving the same ID updates without losing original creation time', () async {
+    await DrovaxProjectStore.saveProject({
+      'id': 'one',
+      'name': 'Old',
+      'createdAt': '2026-12-29T10:00:00.000',
+    });
     await DrovaxProjectStore.saveProject({'id': 'one', 'name': 'New'});
 
     final projects = await DrovaxProjectStore.getProjects();
     expect(projects, hasLength(1));
     expect(projects.single['name'], 'New');
+    expect(projects.single['createdAt'], '2026-12-29T10:00:00.000');
+    expect(DateTime.tryParse(projects.single['updatedAt']), isNotNull);
   });
 
   test('rejects a project without an ID', () async {
