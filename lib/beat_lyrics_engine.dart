@@ -1,4 +1,5 @@
 
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
@@ -31,12 +32,13 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
   List<double> timestamps = [];
 
   Duration position = Duration.zero;
+  StreamSubscription<Duration>? positionSubscription;
 
   @override
   void initState() {
     super.initState();
 
-    widget.player?.positionStream.listen((value) {
+    positionSubscription = widget.player?.positionStream.listen((value) {
       if (!mounted) return;
 
       setState(() {
@@ -158,6 +160,7 @@ class _BeatLyricsEngineState extends State<BeatLyricsEngine> {
 
   @override
   void dispose() {
+    positionSubscription?.cancel();
     lyricsController.dispose();
     super.dispose();
   }
