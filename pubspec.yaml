@@ -32,6 +32,9 @@ dependencies:
   # File management
   path: ^1.9.1
 
+  # Local project settings storage
+  shared_preferences: ^2.5.3
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
