@@ -39,7 +39,7 @@ See [docs/FREE_API_PROVIDER_PLAN.md](docs/FREE_API_PROVIDER_PLAN.md) for the res
 
 - Preserve existing working Flutter features.
 - Build and verify one stage at a time.
-- Keep API integrations until the app foundation is ready.
+- Strengthen the local app foundation before connecting hosted AI services.
 - Prefer free/open-source local processing where practical.
 - Never label placeholder behavior as completed AI functionality.
 - Keep source media and project data on-device unless the user explicitly starts a backend job.
@@ -51,11 +51,14 @@ The Android APK is built by the **DROVAX Android APK Build** workflow in GitHub 
 
 ## Current development priority (2026-12-29)
 
-The next implementation sprint prioritizes these three product capabilities ahead of lower-priority polish:
+The implementation order has been updated to strengthen the usable app foundation first. AI video generation and TikTok export remain important, but are intentionally scheduled for a later phase.
 
-1. **AI video generation** — first, establish a real provider/backend path and a truthful job lifecycle. No sustainable free production video-generation API has been verified; do not ship a fake generator or embed provider keys in the APK. Keep provider selection quota-aware and require explicit user consent before uploading media.
-2. **Automatic lyrics** — second, implement a secure transcription adapter for Nepali, Hindi and English, with word/line timestamps, editable corrections, and hard quota stops. Singing/rap quality must be evaluated on representative samples before claiming reliable recognition.
-3. **Editing and transitions** — third, implement a local FFmpeg-based timeline/render pipeline with trim, transitions, lyric overlays and DROVAX watermark, then test device memory, storage and export reliability.
+1. **Core app reliability** — fix build/test issues, validate navigation and lifecycle behavior, and improve error handling.
+2. **Project management** — make save, restore, rename, duplicate and delete reliable, including source-media file availability and recovery.
+3. **Audio foundation** — improve local audio import/playback, WAV decoding, BPM/key/energy/mood estimates, file-size validation and analysis feedback. Estimates must remain clearly labelled until benchmarked.
+4. **Lyrics editor and timeline** — improve manual lyrics editing, timestamp ordering, playback synchronization and persistence. Automatic transcription is a later integration, not yet connected.
+5. **Media handling and device testing** — validate audio/video selection, storage permissions, large files, low-memory behavior and recovery on real Android devices.
+6. **AI video generation** — later phase: connect a real secure provider/backend and truthful job lifecycle. No sustainable free production video-generation API has been verified; do not ship a fake generator or embed provider keys in the APK.
+7. **TikTok-ready editing/export** — later phase: implement real 9:16 timeline rendering, trim, transitions, lyric overlays, original DROVAX watermark, preview and reliable MP4 export.
 
-These are priority order, not completion claims. Existing UI controls and provider contracts are not equivalent to working generation, transcription or rendering. Each capability must pass automated tests and a real end-to-end Android test before being marked complete.
-
+These are priorities, not completion claims. UI controls and provider contracts are not equivalent to working transcription, generation or rendering. Each capability must pass automated tests and a real end-to-end Android test before being marked complete.
