@@ -1247,7 +1247,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
                   );
                   final dateText = created == null
                       ? 'Saved project'
-                      : 'Saved \${created.toLocal().toString().substring(0, 16)}';
+                      : 'Saved ${created.toLocal().toString().substring(0, 16)}';
 
                   return Container(
                     margin: const EdgeInsets.only(bottom: 12),
@@ -1265,7 +1265,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(
-                        '\$dateText\\n\${project['style'] ?? 'Style not set'} • \${project['ratio'] ?? 'Ratio not set'}',
+                        '$dateText\\n${project['style'] ?? 'Style not set'} • ${project['ratio'] ?? 'Ratio not set'}',
                         style: const TextStyle(color: Colors.white54, fontSize: 11),
                       ),
                       isThreeLine: true,
