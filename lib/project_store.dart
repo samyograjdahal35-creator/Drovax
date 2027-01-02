@@ -40,6 +40,38 @@ class DrovaxProjectStore {
     await preferences.setString(_storageKey, jsonEncode(projects));
   }
 
+  static Future<void> renameProject(String id, String name) async {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) return;
+
+    final preferences = await SharedPreferences.getInstance();
+    final projects = await getProjects();
+    final index = projects.indexWhere((item) => item['id'] == id);
+    if (index < 0) return;
+
+    projects[index]['name'] = cleanName;
+    projects[index]['updatedAt'] = DateTime.now().toIso8601String();
+    await preferences.setString(_storageKey, jsonEncode(projects));
+  }
+
+  static Future<Map<String, dynamic>?> duplicateProject(String id) async {
+    final projects = await getProjects();
+    final originalIndex = projects.indexWhere((item) => item['id'] == id);
+    if (originalIndex < 0) return null;
+
+    final original = projects[originalIndex];
+    final now = DateTime.now();
+    final copy = Map<String, dynamic>.from(original)
+      ..['id'] = now.microsecondsSinceEpoch.toString()
+      ..['name'] = 'Copy of ${original['name'] ?? 'Untitled project'}'
+      ..['createdAt'] = now.toIso8601String()
+      ..['updatedAt'] = now.toIso8601String()
+      ..['status'] = 'Editing setup duplicated';
+
+    await saveProject(copy);
+    return copy;
+  }
+
   static Future<void> deleteProject(String id) async {
     final preferences = await SharedPreferences.getInstance();
     final projects = await getProjects();

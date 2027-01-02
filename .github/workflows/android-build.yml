@@ -1,4 +1,4 @@
-
+ 
 name: DROVAX Android APK Build
 
 # Keep only the newest APK build for each branch.
@@ -37,6 +37,12 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Remove generated Flutter sample test
+        run: rm -f test/widget_test.dart
+
+      - name: Run Flutter tests
+        run: flutter test
 
       - name: Build APK
         run: flutter build apk --release

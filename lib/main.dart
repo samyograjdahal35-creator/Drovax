@@ -934,6 +934,7 @@ class MusicLab extends StatefulWidget {
 
 class _MusicLabState extends State<MusicLab> {
   String songName = 'No Song Selected';
+  String? songPath;
   bool loading = false;
 
   Future<void> pickSong() async {
@@ -960,6 +961,7 @@ class _MusicLabState extends State<MusicLab> {
 
       setState(() {
         songName = file.name;
+        songPath = file.path!;
         loading = false;
       });
     } catch (e) {
@@ -1157,6 +1159,7 @@ class _MusicLabState extends State<MusicLab> {
                 MaterialPageRoute(
                   builder: (_) => BeatLyricsEngine(
                     player: sharedPlayer,
+                    audioFile: songPath == null ? null : File(songPath!),
                   ),
                 ),
               );
@@ -1202,6 +1205,60 @@ class _ProjectsPageState extends State<ProjectsPage> {
     refreshProjects();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Project removed from this device.')),
+    );
+  }
+
+  Future<void> renameProject(Map<String, dynamic> project) async {
+    final id = project['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+
+    final controller = TextEditingController(
+      text: project['name']?.toString() ?? '',
+    );
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: panel,
+        title: const Text('Rename project'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 60,
+          decoration: const InputDecoration(
+            labelText: 'Project name',
+            hintText: 'Enter a project name',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('CANCEL'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            style: ElevatedButton.styleFrom(backgroundColor: red),
+            child: const Text('SAVE'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+
+    if (newName == null || newName.trim().isEmpty) return;
+    await DrovaxProjectStore.renameProject(id, newName);
+    if (!mounted) return;
+    refreshProjects();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Project renamed.')),
+    );
+  }
+
+  Future<void> duplicateProject(String id) async {
+    final copy = await DrovaxProjectStore.duplicateProject(id);
+    if (!mounted || copy == null) return;
+    refreshProjects();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Project duplicated.')),
     );
   }
 
@@ -1360,18 +1417,56 @@ class _ProjectsPageState extends State<ProjectsPage> {
                         style: const TextStyle(color: Colors.white54, fontSize: 11),
                       ),
                       isThreeLine: true,
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: 'Restore project in AI Create',
-                            onPressed: () => widget.onRestore(project),
-                            icon: const Icon(Icons.edit_outlined, color: red),
+                      trailing: PopupMenuButton<String>(
+                        icon: const Icon(Icons.more_vert, color: Colors.white70),
+                        onSelected: (action) {
+                          switch (action) {
+                            case 'restore':
+                              widget.onRestore(project);
+                              break;
+                            case 'rename':
+                              renameProject(project);
+                              break;
+                            case 'duplicate':
+                              duplicateProject(id);
+                              break;
+                            case 'delete':
+                              deleteProject(id);
+                              break;
+                          }
+                        },
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(
+                            value: 'restore',
+                            child: ListTile(
+                              dense: true,
+                              leading: Icon(Icons.edit_outlined),
+                              title: Text('Restore in editor'),
+                            ),
                           ),
-                          IconButton(
-                            tooltip: 'Delete project',
-                            onPressed: id.isEmpty ? null : () => deleteProject(id),
-                            icon: const Icon(Icons.delete_outline, color: Colors.white54),
+                          PopupMenuItem(
+                            value: 'rename',
+                            child: ListTile(
+                              dense: true,
+                              leading: Icon(Icons.drive_file_rename_outline),
+                              title: Text('Rename'),
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'duplicate',
+                            child: ListTile(
+                              dense: true,
+                              leading: Icon(Icons.copy_outlined),
+                              title: Text('Duplicate'),
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: ListTile(
+                              dense: true,
+                              leading: Icon(Icons.delete_outline),
+                              title: Text('Delete'),
+                            ),
                           ),
                         ],
                       ),
