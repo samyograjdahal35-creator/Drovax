@@ -28,6 +28,9 @@ class LocalAudioAnalysisResult {
 class LocalAudioAnalysisService {
   static const int analysisSampleRate = 8000;
   static const int maxInputBytes = 50 * 1024 * 1024;
+  static const Set<String> supportedExtensions = {
+    'mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac', 'opus',
+  };
 
   Future<LocalAudioAnalysisResult> analyze(File audioFile) async {
     if (!await audioFile.exists()) {
@@ -45,8 +48,10 @@ class LocalAudioAnalysisService {
     }
 
     final extension = p.extension(audioFile.path).replaceFirst('.', '').toLowerCase();
-    if (extension.isEmpty) {
-      throw const FormatException('The audio file format could not be identified.');
+    if (!supportedExtensions.contains(extension)) {
+      throw FormatException(
+        'Unsupported audio format: .$extension. Use MP3, WAV, M4A, AAC, OGG, FLAC, or OPUS.',
+      );
     }
 
     final info = await media.AudioDecoder.getAudioInfo(audioFile.path);

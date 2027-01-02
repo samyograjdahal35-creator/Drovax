@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drovax_ai_studio/services/local_audio_analysis.dart';
@@ -35,11 +36,45 @@ Uint8List makeMonoPcm16Wav({
   for (var i = 0; i < samples.length; i++) {
     data.setInt16(44 + i * 2, samples[i], Endian.little);
   }
+  return bytes;
+}
 
+Uint8List addOddSizedJunkChunk(Uint8List wav) {
+  final bytes = Uint8List(wav.length + 10);
+  bytes.setRange(0, 12, wav);
+  final data = ByteData.sublistView(bytes);
+  bytes.setRange(22, bytes.length, wav, 12);
+
+  bytes[12] = 0x4A; // J
+  bytes[13] = 0x55; // U
+  bytes[14] = 0x4E; // N
+  bytes[15] = 0x4B; // K
+  data.setUint32(16, 1, Endian.little);
+  bytes[20] = 0x7F;
+  bytes[21] = 0; // Odd RIFF chunks include one padding byte.
+  data.setUint32(4, bytes.length - 8, Endian.little);
   return bytes;
 }
 
 void main() {
+  test('rejects unsupported audio extensions before decoding', () async {
+    final directory = await Directory.systemTemp.createTemp('drovax_audio_test_');
+    final file = File('${directory.path}/not_audio.txt');
+    try {
+      await file.writeAsString('test');
+      await expectLater(
+        LocalAudioAnalysisService().analyze(file),
+        throwsA(isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('Unsupported audio format'),
+        )),
+      );
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  });
+
   group('decodeMonoPcm16Wav', () {
     test('decodes little-endian mono PCM16 samples', () {
       final decoded = decodeMonoPcm16Wav(makeMonoPcm16Wav());
@@ -49,6 +84,15 @@ void main() {
       expect(decoded.samples[0], closeTo(0, 0.0001));
       expect(decoded.samples[1], closeTo(0.5, 0.0001));
       expect(decoded.samples[2], closeTo(-0.5, 0.0001));
+    });
+
+    test('skips an odd-sized metadata chunk before the format chunk', () {
+      final wav = addOddSizedJunkChunk(makeMonoPcm16Wav());
+      final decoded = decodeMonoPcm16Wav(wav);
+
+      expect(decoded.sampleRate, 8000);
+      expect(decoded.samples.length, 3);
+      expect(decoded.samples[1], closeTo(0.5, 0.0001));
     });
 
     test('rejects stereo audio because analysis input must be mono', () {
